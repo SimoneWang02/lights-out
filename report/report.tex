@@ -1,0 +1,433 @@
+% Lights Out -- final report, CS-GY 6513 Big Data, Fall 2026.
+% Compile from this folder: pdflatex report && pdflatex report (or upload report/ and
+% reports/figures/ to Overleaf, keeping both folders side by side).
+% Text in \todo{...} is still to be filled in after the Dataproc run.
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1.1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../reports/figures/}{figures/}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\title{\vspace{-1em}\rule{\linewidth}{2pt}\\[6pt]
+  \textbf{Lights Out: Streetlight Outages and Nighttime\\Pedestrian Collisions in New York City}\\[2pt]
+  \rule{\linewidth}{0.5pt}}
+\author{
+  Yiyuchen Hu\\ NYU Tandon\\ \texttt{yh6971@nyu.edu} \and
+  Steven Kang\\ NYU Tandon\\ \texttt{ck3505@nyu.edu} \and
+  Simone Wang\\ NYU Tandon\\ \texttt{sw7317@nyu.edu}}
+\date{CS-GY 6513 Big Data, Section E, Fall 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+New York City receives tens of thousands of 311 complaints about dark streetlights each year
+and repairs them roughly in the order they arrive. We linked 2.3 million police-reported
+collisions to 313,000 Street Light Condition complaints by place (H3 hexagons, about 66\,m
+across) and by time (sunrise and sunset for every date) in a PySpark pipeline backed by HDFS
+and Hive, and asked two questions: does the risk of a nighttime pedestrian crash rise while a
+streetlight complaint is open, and can collision data give a better repair order than
+arrival? Comparing each location with itself, night against day and outage against no outage,
+we find no measurable rise: the night-to-day rate ratio is 0.95 (95\% interval 0.87--1.04),
+and every sensitivity check and placebo agrees. Darkness itself clearly matters, however:
+evening rush-hour pedestrian crashes nearly double when those hours fall after sunset. A simple
+priority score built from each location's nighttime crash history covers 29\% of the
+following week's nearby nighttime pedestrian crashes with the top 10\% of complaints, against
+10\% for arrival order. A Spark MLlib classifier adds little on top of the score.
+\end{abstract}
+
+\noindent\textbf{Keywords:} PySpark, Spark SQL, Hive, HDFS, Dataproc, Spark MLlib, H3,
+NYC Open Data
+
+% ---------------------------------------------------------------------------------------
+\section{Problem Statement and Objectives}
+
+Pedestrian safety is a central goal of the city's Vision Zero programme, and poor lighting is
+a commonly cited risk factor for nighttime pedestrian crashes. The city already publishes the
+two pieces of data needed to study this: every police-reported collision, with time,
+coordinates and the number of pedestrians injured or killed, and every 311 streetlight
+complaint, with coordinates and the times it was opened and closed. The two datasets are
+published separately, and streetlight repairs are not, to our knowledge, prioritised using
+collision data.
+
+Answering the question means matching a multi-million-row crash table to hundreds of
+thousands of complaints in both space and time, and comparing every location with itself
+across lighting conditions. That join-and-aggregate workload is a natural fit for the
+distributed tools covered in this course.
+
+\paragraph{We set out to answer four questions:}
+\begin{enumerate}
+  \item How do nighttime pedestrian crashes compare with daytime ones, once day length is
+        accounted for?
+  \item Does an open streetlight complaint change the nighttime crash rate around it?
+  \item Which open complaints should be repaired first?
+  \item Does ranking complaints by nighttime crash risk beat the current arrival order, and
+        does a machine-learning classifier improve on a simple score?
+\end{enumerate}
+
+% ---------------------------------------------------------------------------------------
+\section{Methodology}
+
+The work ran in four phases: collecting and cleaning both datasets, giving every record a
+place key and a time key, estimating the effect of an open complaint, and building and
+evaluating the priority ranking (Figure~\ref{fig:flow}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, fill=blue!6, align=center, minimum height=1.1cm,
+              minimum width=2.25cm, font=\small},
+  arr/.style={-{Stealth}, thick}]
+  \node[box] (a) {1--2. Ingest\\and clean};
+  \node[box, right=0.45cm of a] (b) {3. Place and\\time keys};
+  \node[box, right=0.45cm of b] (c) {4. Exposure\\table};
+  \node[box, right=0.45cm of c] (d) {5. Effect\\estimate};
+  \node[box, below=0.6cm of d] (e) {6--7. Score\\and MLlib};
+  \node[box, left=0.45cm of e] (f) {8. Figures\\and map};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+  \draw[arr] (c) |- (e); \draw[arr] (d) -- (e); \draw[arr] (e) -- (f);
+\end{tikzpicture}
+\caption{Flow of the project: eight Spark jobs, each reading and writing Parquet tables.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Understanding the datasets}
+
+Both datasets come from NYC Open Data and were downloaded through its SoQL API as one CSV per
+calendar year (yearly files are faster than the single 450\,MB export and a failed year can
+simply be retried). The extraction date was 2026-11-17.
+
+\begin{itemize}
+  \item \textbf{Motor Vehicle Collisions -- Crashes} (NYPD): 2,305,982 rows from July 2012,
+        29 columns including crash date and time, coordinates, borough and the number of
+        pedestrians injured and killed. The linked analysis uses the 674,047 crashes since
+        1~January 2020, of which 57,113 involved an injured or killed pedestrian.
+  \item \textbf{311 Service Requests, Street Light Condition}: 313,487 complaints since 2020.
+        We grouped the problem descriptors into three kinds: \emph{dark} (lamp out, dim,
+        cycling or missing, or lamppost knocked down; 253,655), \emph{placebo} (problems
+        where the lamp still works: base door open or damaged, exposed wiring, foreign
+        attachment, or a lamp burning by day; 30,369) and \emph{other} (29,463).
+\end{itemize}
+
+\paragraph{Data quality.} Cleaning surfaced problems that shaped the design:
+\begin{itemize}
+  \item 7\% of crashes since 2020 (49,659) and 18\% of complaints (57,171) have no usable
+        coordinates and are excluded.
+  \item The complaint \texttt{closed\_date} is not a reliable repair time: 34,363 dark-lamp
+        complaints (14\%) close \emph{before} they were created, 86,015 (34\%) close within a
+        day, and the resolution text is one generic sentence. We therefore run two outage
+        window definitions side by side (Section~\ref{sec:effect}).
+  \item A complaint marks when someone \emph{reported} a lamp, not when it failed, and crashes
+        are police-reported only.
+\end{itemize}
+
+\subsection{Architecture}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, fill=gray!8, align=center, minimum height=1.2cm,
+              font=\small, text width=2.3cm},
+  arr/.style={-{Stealth}, thick}]
+  \node[box] (src) {NYC Open Data\\SoQL API\\(yearly CSVs)};
+  \node[box, right=0.6cm of src] (hdfs) {HDFS\\raw / silver /\\gold / out};
+  \node[box, right=0.6cm of hdfs] (spark) {Spark on\\Dataproc\\(PySpark, MLlib)};
+  \node[box, right=0.6cm of spark] (out) {Hive tables,\\matplotlib,\\Folium map};
+  \draw[arr] (src) -- (hdfs); \draw[arr] (hdfs) -- (spark); \draw[arr] (spark) -- (out);
+  \draw[arr] (spark.south) to[bend left=25] node[below, font=\footnotesize]{Parquet} (hdfs.south);
+\end{tikzpicture}
+\caption{Architecture.}
+\label{fig:arch}
+\end{figure}
+
+\paragraph{Storage.} All intermediate data is Parquet in a medallion layout on HDFS:
+\emph{raw} CSVs, \emph{silver} cleaned tables, \emph{gold} keyed tables and \emph{out} result
+tables. With Hive enabled, every table is also registered in the metastore as
+\texttt{<database>.<layer>\_<name>}, so the results can be queried ad hoc in Hive or Spark SQL;
+\texttt{hive/queries.sql} holds example queries.
+
+\paragraph{Processing.} Eight PySpark jobs (Figure~\ref{fig:flow}) share one library package.
+Every job takes a configuration file that sets the data root (local disk, or HDFS on
+Dataproc) and the analysis parameters, so the same code runs on a laptop and on the cluster.
+\texttt{scripts/dataproc\_submit.sh} uploads the raw files to HDFS and submits each stage
+with \texttt{spark-submit}.
+\todo{Dataproc run: cluster image and size, run time per stage, row counts match the local run.}
+
+\paragraph{Reproducibility.} A Docker image (Java 17, Python 3.11, locked dependencies) gives
+all three team members the same environment, with Hive switched on through Spark's embedded
+metastore. A unit-test suite includes a synthetic city with a planted effect
+(Section~\ref{sec:checks}).
+
+\subsection{Place and time keys}
+
+\paragraph{Space.} Each crash and complaint gets an H3 cell at resolution~10 (hexagon edge
+about 66\,m). A complaint's \emph{footprint} is its own cell plus the six neighbours, roughly
+a block in every direction.
+
+\paragraph{Time.} Sunrise and sunset for every date come from the \texttt{astral} library,
+so day and night follow the real season rather than fixed clock hours. A crash is
+\emph{night} if it happens before sunrise or after sunset; a crash at 01:30 belongs to the
+previous evening's night. All timestamps are kept in New York wall-clock time.
+
+\subsection{Effect estimate}
+\label{sec:effect}
+
+\paragraph{Outage windows.} Because \texttt{closed\_date} is unreliable, two definitions run
+side by side: \textbf{A}, from creation to closure, capped at 90 days, with
+closed-before-created rows excluded; and \textbf{B}, a fixed 7 nights after the report,
+ignoring \texttt{closed\_date} entirely. The exposure table (stage 4) records, for every cell
+and every day or night period, whether a complaint footprint covered it.
+
+\paragraph{Estimator.} Every (cell, month) acts as its own control. Within it, night hours
+are split into outage and non-outage, and crash rates are compared with a Mantel--Haenszel
+rate ratio $RR_{\text{night}}$. The same ratio is computed for daytime crashes. A dead lamp
+cannot matter in daylight, so $RR_{\text{day}}$ captures everything else that differs while a
+complaint is open (road works, traffic, reporting habits). The headline number is
+\[
+  \text{effect} = RR_{\text{night}} \,/\, RR_{\text{day}} .
+\]
+Confidence intervals come from a bootstrap that resamples neighbourhoods (H3 resolution-8
+cells, about 1,030 clusters), so that nearby cells are not treated as independent.
+
+\subsection{Checks on the estimate}
+\label{sec:checks}
+\begin{itemize}
+  \item \textbf{Placebo complaints.} Open base doors, exposed wiring and lamps burning by day:
+        the lamp still works, so these should show no night effect.
+  \item \textbf{Event study.} Crash rates in the footprint for the 28 nights before and after
+        each report.
+  \item \textbf{Sensitivity grid.} Window definition, footprint size, cell resolution,
+        excluding 30 minutes around sunrise and sunset, and other crash outcomes.
+  \item \textbf{Planted effect.} A unit test builds a synthetic city with a known effect of
+        1.5 and deliberate confounding by place and season; the estimator recovers 1.5, and
+        1.0 when nothing is planted. On the real data, duplicating half the night pedestrian
+        crashes inside outage windows moves the main estimate from 0.95 to 1.44, against 1.43
+        expected.
+\end{itemize}
+
+\subsection{Priority score and classifier}
+
+\paragraph{Score.} For each cell, the score is the number of nighttime pedestrian crashes in
+its footprint during the training period (2020--2024), shrunk toward the borough average with
+a gamma--Poisson model, because most footprints have zero or one crash. It is evaluated on
+the 57,343 complaints filed from 2025 onward: what share of the nighttime pedestrian crashes
+that happen near a complaint within 7 nights of its report are reached if the top $k\%$ of
+complaints are repaired first, ranked by score versus by arrival within each week.
+
+\paragraph{Classifier.} Spark MLlib logistic regression and gradient-boosted trees predict
+whether a nighttime pedestrian crash will occur in a complaint's footprint within 7 nights of
+the report. Features are the footprint's day and night crash counts and complaint count over the
+previous year, night length, hour, month and weekday of the report, complaint type, borough
+and address type. Models are trained on
+2021--2024 (121,618 complaints) and tested on 2025 onward, and compared with the priority
+score and with last year's crash count alone.
+
+% ---------------------------------------------------------------------------------------
+\section{Analysis}
+
+All numbers come from the run of 2026-11-17, covering 1~January 2020 to 13~November 2026.
+\todo{Confirm the Dataproc run reproduces these numbers, or update them.}
+
+\subsection{Darkness and pedestrian crashes}
+
+Figure~\ref{fig:heatmap} shows pedestrian crashes by hour of day and month, with sunrise and
+sunset overlaid.
+\begin{enumerate}
+  \item Between 17:00 and 19:00 there are 524 pedestrian crashes per 100 days in
+        November--January, when those hours are dark, against 270 in May--July, when they are
+        light.
+  \item At midday (12:00--14:00) the seasonal change is far smaller: 239 against 210. The
+        evening jump therefore tracks darkness, not simply winter.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{01_hour_month_heatmap.png}
+\caption{Pedestrian crashes per 100 days by hour and month, with average sunrise and sunset.}
+\label{fig:heatmap}
+\end{figure}
+
+\subsection{Does an open complaint raise nighttime risk?}
+
+No measurable effect. Table~\ref{tab:effects} and Figure~\ref{fig:forest} show that every
+variant sits at 1.0 within its interval.
+\begin{enumerate}
+  \item The main estimate is 0.95 (0.87--1.04). For pedestrian crashes the intervals rule
+        out an increase larger than roughly 4--9\%, depending on the window definition.
+  \item The placebo complaints also sit at 1.0, as they should.
+  \item The event study agrees (Figure~\ref{fig:event}): in the week before a report, the
+        night-to-day ratio is 1.05 (0.98--1.13) relative to the earlier baseline, and 1.03
+        (0.96--1.11) in the week after.
+  \item The planted-effect check shows that the pipeline \emph{would} detect an effect of
+        1.5, so the null result is not a pipeline failure.
+\end{enumerate}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccr}
+\toprule
+Analysis & Night\,/\,day ratio & 95\% interval & Night crashes in outage \\
+\midrule
+Main: closed-date window, 7-cell footprint  & 0.95 & 0.87--1.04 & 4,499 \\
+Fixed 7-day window                          & 1.02 & 0.95--1.09 & 2,391 \\
+Closed-date window capped at 30 days        & 1.00 & 0.92--1.09 & 2,695 \\
+Same cell only (no neighbours)              & 0.95 & 0.81--1.10 & 1,305 \\
+Coarser cell (resolution 9)                 & 0.95 & 0.87--1.05 & 4,566 \\
+Excluding 30 min around sunrise/sunset      & 0.94 & 0.85--1.03 & 3,958 \\
+Outcome: any injury crash                   & 0.99 & 0.95--1.03 & 19,715 \\
+Outcome: all crashes                        & 1.02 & 0.99--1.04 & 47,330 \\
+\midrule
+Placebo complaints, closed-date window      & 1.02 & 0.80--1.30 & 411 \\
+Placebo complaints, fixed window            & 0.99 & 0.84--1.16 & 342 \\
+\bottomrule
+\end{tabular}
+\caption{Effect of an open complaint: night rate ratio divided by day rate ratio.
+Pedestrian crashes unless stated otherwise.}
+\label{tab:effects}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{02_effect_forest.png}
+\caption{Effect estimates with 95\% bootstrap intervals.}
+\label{fig:forest}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{03_event_study_dark.png}\hfill
+\includegraphics[width=0.48\linewidth]{03_event_study_placebo.png}
+\caption{Event study around the report date: dark-lamp complaints (left) and placebo
+complaints (right).}
+\label{fig:event}
+\end{figure}
+
+\paragraph{Interpretation.} This is a statement about \emph{open complaints}, not about dark
+lamps. Reports lag the real failure, and unreported dark nights count as ``no outage'', both
+of which pull the estimate toward 1.0. A small true effect of a dark lamp cannot be excluded.
+
+\subsection{Ranking complaints}
+
+Ranking by score beats arrival order by a wide margin (Figure~\ref{fig:capture},
+Table~\ref{tab:capture}). The test period has 57,343 complaints and 740 nighttime pedestrian
+crashes within 7 nights nearby.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{ccc}
+\toprule
+Complaints handled first & Crashes covered, by score & By arrival order \\
+\midrule
+10\% & 29\% & 10\% \\
+20\% & 49\% & 20\% \\
+50\% & 82\% & 51\% \\
+\bottomrule
+\end{tabular}
+\caption{Share of the following week's nearby nighttime pedestrian crashes reached.}
+\label{tab:capture}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{04_score_vs_arrival.png}
+\caption{Crashes covered against complaints handled, by score and by arrival order.}
+\label{fig:capture}
+\end{figure}
+
+Given the previous section, the gain does not come from the outage itself: the score sends
+crews first to places where pedestrians are hit at night anyway, which is where a working
+lamp is most valuable if lighting matters at all. An interactive Folium map
+(\texttt{reports/map.html}) shows the scored cells and the open complaints ranked by score.
+
+\subsection{Machine-learning classifier}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Night pedestrian crash} & \multicolumn{2}{c}{Any night crash} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & ROC AUC & Top-10\% lift & ROC AUC & PR AUC \\
+\midrule
+Logistic regression       & 0.74 & 3.1 & 0.75 & 0.27 \\
+Gradient-boosted trees    & 0.74 & 3.1 & 0.75 & 0.26 \\
+Priority score            & 0.73 & 2.9 & 0.69 & 0.21 \\
+Last year's count only    & 0.66 & 2.4 & 0.63 & 0.18 \\
+\bottomrule
+\end{tabular}
+\caption{Test-period performance (2025 onward). Base rates: 1.3\% for a nighttime
+pedestrian crash within 7 nights, 10.7\% for any nighttime crash.}
+\label{tab:ml}
+\end{table}
+
+\begin{enumerate}
+  \item For the pedestrian target, both models only slightly beat the priority score
+        (top-10\% lift 3.1 against 2.9), so the simpler score is the practical choice.
+  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.26--0.27
+        against 0.21).
+  \item The most important features in the gradient-boosted trees are the footprint's
+        daytime and nighttime crash counts over the previous year and the night length,
+        again pointing to location history rather than the outage.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{05_models.png}\hfill
+\includegraphics[width=0.48\linewidth]{05_models_any_crash.png}
+\caption{Model comparison: nighttime pedestrian crash (left) and any nighttime crash (right).}
+\label{fig:models}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------
+\section{Conclusions and Future Scope}
+
+Darkness raises pedestrian risk, but an open streetlight complaint, as recorded by 311, does
+not measurably add to it. Collision history still gives a much better repair order than
+arrival, and a simple shrunken score performs almost as well as a trained classifier.
+
+\begin{enumerate}
+  \item \textbf{Better outage timing.} DOT work-order data with real repair times would
+        replace the unreliable \texttt{closed\_date} and sharpen the estimate.
+  \item \textbf{Recover lost complaints.} Most complaints without coordinates carry street
+        names and could be geocoded, adding back about 18\% of the data.
+  \item \textbf{Exposure.} Pedestrian counts or traffic volume would turn crash counts into
+        risk per person.
+  \item \textbf{Operational use.} Run the score daily on new complaints and publish the
+        ranked list alongside the 311 queue.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------------------
+\section*{References}
+\begin{enumerate}[label={[\arabic*]}]
+  \item NYPD, Motor Vehicle Collisions -- Crashes, NYC Open Data.
+        \url{https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95}
+  \item NYC 311, 311 Service Requests from 2020 to Present, NYC Open Data.
+        \url{https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9}
+  \item Uber Technologies, H3: a hexagonal hierarchical geospatial indexing system.
+        \url{https://h3geo.org}
+  \item Astral: sunrise, sunset and twilight calculations in Python.
+        \url{https://astral.readthedocs.io}
+  \item Apache Spark 3.5: Spark SQL, MLlib and Hive integration.
+        \url{https://spark.apache.org/docs/3.5.3/}
+  \item N.~Mantel and W.~Haenszel, Statistical aspects of the analysis of data from
+        retrospective studies of disease. \emph{Journal of the National Cancer Institute},
+        22(4):719--748, 1959.
+  \item Project code: \url{https://github.com/SimoneWang02/lights-out}
+\end{enumerate}
+
+\end{document}
