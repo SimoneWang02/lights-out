@@ -20,3 +20,4 @@ reports/map.html
 .DS_Store
 *.part
 lightsout.zip
+conf/dataproc.*.yaml

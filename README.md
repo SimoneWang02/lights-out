@@ -10,7 +10,10 @@ a complaint is open, and ranks open complaints by the nighttime pedestrian risk 
 ## Run it
 
 Requirements: [uv](https://docs.astral.sh/uv/) and a Java 17 runtime (`JAVA_HOME`, or a JDK
-under `~/.local/jdk/current`).
+under `~/.local/jdk/current`). Spark 3.5 also runs on Java 8 or 11, but **not on Java 21**: there
+Arrow fails with `sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not available`,
+and JVM flags do not fix it. `get_spark()` checks the version first and stops with a clear message.
+Or skip the local setup and use Docker (next section).
 
 ```bash
 uv sync                 # Python 3.11 environment with PySpark 3.5
@@ -32,6 +35,26 @@ uv run pytest           # unit tests, including the planted-effect test
 All tables are Parquet under `data_root` from the config file. Every job takes
 `--conf conf/<name>.yaml`; analysis parameters (H3 resolution, window lengths, training cut-off)
 live there.
+
+## Run with Docker
+
+Same setup for everyone: Java 17, Python 3.11 and the locked dependencies, from a fresh clone.
+Needs about 6 GB of memory for the container. `conf/docker.yaml` uses 4 cores and a 3 GB driver
+heap, which is enough for the sample run and keeps a 16 GB laptop responsive. On a bigger machine,
+raise `master`, `driver_memory` and the compose `mem_limit` together for a full run.
+
+```bash
+docker compose run --rm app                         # build the image (first time) and run the tests
+docker compose run --rm app uv run python jobs/01_ingest.py --limit 20000   # small sample download
+docker compose run --rm app ./run_all.sh 2          # stages 2-8 on that sample
+docker compose run --rm app uv run python scripts/run_hive_queries.py      # hive/queries.sql
+```
+
+The container uses `conf/docker.yaml`: the same analysis settings as `conf/local.yaml`, but data
+under `data/docker/` and figures under `data/docker/reports/`, so a sample run never overwrites
+the committed results in `reports/`. Hive is on, with Spark's built-in Derby metastore
+(`metastore_db/` and `derby.log` in the repo root, both gitignored). For a full run, drop
+`--limit`, or copy an existing `data/raw/` to `data/docker/raw/`.
 
 ## How the analysis works
 
@@ -138,13 +161,23 @@ last year's count alone 2.4 (base rate 1.3%). For the broader target "any night 
 
 ## Running on NYU Dataproc
 
-1. Copy the raw files: `hdfs dfs -put data/raw /user/<netid>/lightsout/raw`.
-2. Edit `conf/dataproc.yaml`: set `data_root` and `spark.database` to your NetID.
-3. `astral` is needed on the driver only. `h3` is needed on executors for stages 3–7. Either
-   ship a packed environment (`--archives env.tar.gz#environment` with
-   `spark.pyspark.python=./environment/bin/python`), or pass `--h3-mode driver` to stages 3–7,
-   which computes cells on the driver and needs `h3` only there.
-4. Submit each job with `spark-submit --py-files lightsout.zip jobs/0N_*.py --conf conf/dataproc.yaml`
-   (`cd src && zip -r ../lightsout.zip lightsout`).
-5. With `hive: true`, every table is also registered as `<database>.<layer>_<name>`;
-   `hive/queries.sql` has example queries.
+On the cluster's login node, from a copy of the repo that includes `data/raw` (stage 1 needs the
+internet, so run it locally first):
+
+```bash
+scripts/dataproc_submit.sh <netid>                    # upload data/raw to HDFS, run stages 2-8
+scripts/dataproc_submit.sh <netid> 5 8 --skip-upload  # rerun stages 5-8
+scripts/dataproc_submit.sh <netid> --h3-mode driver   # h3 not installed on the executors
+```
+
+The script fills your NetID into a copy of `conf/dataproc.yaml` (`conf/dataproc.<netid>.yaml`,
+gitignored), uploads `data/raw` to `/user/<netid>/lightsout/raw`, zips `src/lightsout` and
+`spark-submit`s each stage.
+
+- `astral` and `pyyaml` are needed on the driver only. `h3` is needed on executors for stages
+  3–7. Either ship a packed environment (pass `--archives env.tar.gz#environment
+  --conf spark.pyspark.python=./environment/bin/python` through `SPARK_SUBMIT_OPTS_EXTRA`), or use
+  `--h3-mode driver`, which computes cells on the driver and needs `h3` only there.
+- With `hive: true`, every table is also registered as `lightsout_<netid>.<layer>_<name>`.
+  To run the example queries in `hive/queries.sql`:
+  `spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<netid>.yaml`.

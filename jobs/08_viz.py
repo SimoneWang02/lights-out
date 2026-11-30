@@ -1,4 +1,4 @@
-"""Stage 8: report figures, their table twins, and the interactive map -> <repo>/reports/."""
+"""Stage 8: report figures, their table twins, and the interactive map -> <repo>/reports/ (or `reports_dir` in the config)."""
 import pandas as pd
 from pyspark.sql import functions as F
 
@@ -18,8 +18,9 @@ def _maybe(cfg, spark, name):
 if __name__ == "__main__":
     cfg, _ = job_args(__doc__)
     spark = get_spark(cfg, "lightsout-viz")
-    fig = REPO_ROOT / "reports" / "figures"
-    tab = REPO_ROOT / "reports" / "tables"
+    reports = REPO_ROOT / cfg.raw.get("reports_dir", "reports")
+    fig = reports / "figures"
+    tab = reports / "tables"
 
     # 1. hour x month heatmap of pedestrian crashes
     crashes = read_table(cfg, spark, "gold", "crashes").filter("is_ped")
@@ -78,9 +79,9 @@ if __name__ == "__main__":
         )
         cells = scores.merge(nights, on="cell", how="left").fillna({"outage_nights": 0.0})
         cells["expected"] = cells["score"] * cells["outage_nights"] / 365.0
-        viz.build_map(cells, ranked, REPO_ROOT / "reports" / "map.html")
+        viz.build_map(cells, ranked, reports / "map.html")
         viz.dump_table(ranked.drop(columns=["cell"]).head(500), tab / "06_open_complaints_top500.csv")
         viz.dump_table(cells.sort_values("expected", ascending=False).head(500), tab / "06_cells_top500.csv")
 
-    print(f"figures: {fig}\nmap:     {REPO_ROOT / 'reports' / 'map.html'}")
+    print(f"figures: {fig}\nmap:     {reports / 'map.html'}")
     spark.stop()

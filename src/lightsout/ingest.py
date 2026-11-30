@@ -54,7 +54,8 @@ def _stream(url: str, dest: Path, params: dict | None = None, retries: int = 4) 
 
 
 def _yearly(url: str, dest_dir: Path, stem: str, date_col: str, order: str, first_year: int,
-            extra_where: str = "", force: bool = False, workers: int = 4) -> list[Path]:
+            extra_where: str = "", force: bool = False, workers: int = 4,
+            limit: int | None = None) -> list[Path]:
     this_year = dt.date.today().year
 
     def one(year: int) -> Path:
@@ -66,7 +67,7 @@ def _yearly(url: str, dest_dir: Path, stem: str, date_col: str, order: str, firs
         where = f"{date_col} >= '{year}-01-01T00:00:00' AND {date_col} < '{year + 1}-01-01T00:00:00'"
         if extra_where:
             where = f"{extra_where} AND {where}"
-        n = _stream(url, dest, params={"$where": where, "$limit": 5_000_000, "$order": order})
+        n = _stream(url, dest, params={"$where": where, "$limit": limit or 5_000_000, "$order": order})
         print(f"{stem} {year}: {n / 1e6:.1f} MB", flush=True)
         return dest
 
@@ -74,20 +75,23 @@ def _yearly(url: str, dest_dir: Path, stem: str, date_col: str, order: str, firs
         return list(pool.map(one, range(first_year, this_year + 1)))
 
 
-def download_collisions(raw_dir: Path, first_year: int = 2012, force: bool = False) -> list[Path]:
+def download_collisions(raw_dir: Path, first_year: int = 2012, force: bool = False,
+                        limit: int | None = None) -> list[Path]:
     return _yearly(COLLISIONS_URL, raw_dir / "collisions", "collisions", "crash_date", "collision_id",
-                   first_year, force=force)
+                   first_year, force=force, limit=limit)
 
 
-def download_311(raw_dir: Path, first_year: int = 2020, force: bool = False) -> list[Path]:
+def download_311(raw_dir: Path, first_year: int = 2020, force: bool = False,
+                 limit: int | None = None) -> list[Path]:
     return _yearly(SR311_URL, raw_dir / "complaints", "streetlight", "created_date", "unique_key",
-                   first_year, extra_where=f"complaint_type='{COMPLAINT_TYPE}'", force=force)
+                   first_year, extra_where=f"complaint_type='{COMPLAINT_TYPE}'", force=force, limit=limit)
 
 
-def run(raw_dir: str | Path, force: bool = False) -> None:
+def run(raw_dir: str | Path, force: bool = False, limit: int | None = None) -> None:
+    """limit: keep only the first `limit` rows of each year (a quick sample for smoke tests)."""
     raw_dir = Path(raw_dir)
-    download_collisions(raw_dir, force=force)
-    download_311(raw_dir, force=force)
-    meta = {"extraction_date": dt.date.today().isoformat()}
+    download_collisions(raw_dir, force=force, limit=limit)
+    download_311(raw_dir, force=force, limit=limit)
+    meta = {"extraction_date": dt.date.today().isoformat(), "rows_per_year_limit": limit}
     (raw_dir / "extraction.json").write_text(json.dumps(meta, indent=2))
     print(f"extraction date recorded: {meta['extraction_date']}")

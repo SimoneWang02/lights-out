@@ -1,0 +1,17 @@
+# One-command dev environment. From a fresh clone:
+#   docker compose run --rm app                      # unit tests
+#   docker compose run --rm app ./run_all.sh 2       # stages 2-8 on data/docker/raw
+#   docker compose run --rm app uv run python jobs/01_ingest.py --limit 20000   # small sample download
+# The repo is mounted at /app, so edits on the host are used immediately.
+services:
+  app:
+    build: .
+    image: lightsout-dev
+    volumes:
+      - .:/app
+    working_dir: /app
+    user: "${UID:-1000}:${GID:-1000}"   # files written to data/ stay owned by you on Linux/WSL
+    environment:
+      LIGHTSOUT_CONF: conf/docker.yaml
+    mem_limit: 6g                       # Spark: 3g heap + 4 Python workers (conf/docker.yaml)
+    shm_size: 1g

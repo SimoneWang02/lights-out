@@ -8,6 +8,9 @@ Spark shifting or rejecting times around daylight-saving changes.
 from __future__ import annotations
 
 import os
+import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -16,11 +19,39 @@ from pyspark.sql import DataFrame, SparkSession
 from .config import Config
 
 _LOCAL_JDK = Path.home() / ".local" / "jdk" / "current"
+SUPPORTED_JAVA = (8, 11, 17)  # Spark 3.5; on 21 Arrow fails with "sun.misc.Unsafe ... not available"
+
+
+def java_major(version_output: str) -> int:
+    """Major version from `java -version` output: '"17.0.21"' -> 17, '"1.8.0_392"' -> 8."""
+    m = re.search(r'version "(\d+)(?:\.(\d+))?', version_output)
+    if not m:
+        raise RuntimeError(f"cannot read the Java version from: {version_output.strip()!r}")
+    major = int(m.group(1))
+    return int(m.group(2)) if major == 1 else major
+
+
+def check_java() -> None:
+    """Fail fast if the java Spark is about to launch is not a supported version."""
+    # same lookup as pyspark's spark-class: $JAVA_HOME/bin/java, else java on PATH
+    home = os.environ.get("JAVA_HOME")
+    java = str(Path(home) / "bin" / "java") if home else shutil.which("java")
+    hint = "Install Java 17 and set JAVA_HOME to it (or unpack a JDK 17 at ~/.local/jdk/current)."
+    if not java or not Path(java).exists():
+        raise RuntimeError(f"No Java runtime found. {hint}")
+    out = subprocess.run([java, "-version"], capture_output=True, text=True).stderr
+    major = java_major(out)
+    if major not in SUPPORTED_JAVA:
+        raise RuntimeError(
+            f"Spark 3.5 needs Java 17 (8 or 11 also work), but {java} is Java {major}. {hint}"
+        )
 
 
 def get_spark(cfg: Config, app: str = "lightsout") -> SparkSession:
     if "JAVA_HOME" not in os.environ and _LOCAL_JDK.exists():
         os.environ["JAVA_HOME"] = str(_LOCAL_JDK)
+    if "PYSPARK_GATEWAY_PORT" not in os.environ:  # set by spark-submit: the JVM is already running
+        check_java()
     # Python must agree with the session time zone, or collect() shifts timestamps
     os.environ["TZ"] = "UTC"
     time.tzset()
