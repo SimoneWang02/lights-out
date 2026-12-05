@@ -138,15 +138,19 @@ Dataproc.
    curl -L https://github.com/SimoneWang02/lights-out/releases/download/data-2026-11-17/lightsout_raw_2026-11-17.tar.gz | tar xz
    pip install --user astral h3 pyyaml folium matplotlib
    ```
-2. Run stages 2–8, then the Hive queries. `nohup` keeps the run going if the browser window
-   closes, `--h3-mode driver` means only the driver needs `h3`, and the 4-executor cap keeps us
-   from crowding the shared cluster (so the timings are for at most 4 executors).
+2. Run stages 2–8, then the Hive queries.
+   - `$(whoami)` is your cluster login, whose HDFS home is `/user/<login>`. On NYU's cluster that's
+     `<netid>_nyu_edu`, not the bare NetID.
+   - `nohup` keeps the run going if the browser window closes.
+   - `--h3-mode driver` means only the driver needs `h3`.
+   - The 4-executor cap keeps us from crowding the shared cluster, so the timings are for at most
+     4 executors.
    ```bash
    export SPARK_SUBMIT_OPTS_EXTRA="--conf spark.dynamicAllocation.maxExecutors=4"
-   nohup scripts/dataproc_submit.sh <netid> --h3-mode driver > dataproc_run.log 2>&1 &
+   nohup scripts/dataproc_submit.sh "$(whoami)" --h3-mode driver > dataproc_run.log 2>&1 &
    tail -f dataproc_run.log        # Ctrl-C stops watching, not the run
    # when the log ends with "done. Hive tables: ...", run the queries:
-   spark-submit $SPARK_SUBMIT_OPTS_EXTRA --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<netid>.yaml 2>&1 | tee hive_run.log
+   spark-submit $SPARK_SUBMIT_OPTS_EXTRA --py-files lightsout.zip scripts/run_hive_queries.py --conf "conf/dataproc.$(whoami).yaml" 2>&1 | tee hive_run.log
    ```
 3. Send back `dataproc_run.log` and `hive_run.log`, plus:
    - the cluster image and Spark version (`spark-submit --version`)
