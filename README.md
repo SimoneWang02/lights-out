@@ -3,6 +3,8 @@
 Streetlight outages and nighttime pedestrian collisions in New York City.
 CS-GY 6513 Big Data, Fall 2026 — Yiyuchen Hu, Steven Kang, Simone Wang.
 
+**Live site: https://simonewang02.github.io/lights-out/** - the report, with the interactive map.
+
 The pipeline links NYPD Motor Vehicle Collisions to 311 Street Light Condition complaints by
 place (H3 hexagons) and time (sunrise/sunset), estimates how crash risk changes at night while
 a complaint is open, and ranks open complaints by the nighttime pedestrian risk around them.
@@ -110,7 +112,7 @@ nighttime pedestrian crash in the footprint within 7 nights of the report, train
 ## Results
 
 From the run of 2026-11-17, covering 2020-01-01 to 2026-11-13. Figures are in
-`reports/figures/`, the numbers behind them in `reports/tables/`, the [interactive map](reports/map.html) in `reports/map.html`.
+`reports/figures/`, the numbers behind them in `reports/tables/`, the map in `reports/map.html` ([live](https://simonewang02.github.io/lights-out/reports/map.html)).
 
 **1. No measurable rise in crash risk while a streetlight complaint is open.**
 

@@ -1,5 +1,5 @@
-# Publishes the repo as a GitHub Pages site: README.md becomes the home page, and
-# reports/ (figures, tables, map) is served as-is.
+# Publishes the site: report/report.tex built to a PDF and shown by site/index.html,
+# with reports/ (figures, tables, map) served as-is.
 name: Pages
 
 on:
@@ -21,12 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/configure-pages@v5
-      - uses: actions/jekyll-build-pages@v1
+      - uses: xu-cheng/latex-action@v4
         with:
-          source: ./
-          destination: ./_site
+          working_directory: report
+          root_file: report.tex
+      - run: mkdir _site && cp site/index.html report/report.pdf _site/ && cp -r reports _site/
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
 
   deploy:
     needs: build
