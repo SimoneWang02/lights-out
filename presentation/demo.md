@@ -1,0 +1,114 @@
+# Demo script
+
+The session is 15 minutes: about 10 minutes of slides (`lights-out.pptx`, with speaker notes on
+every slide), then this 5-minute live demo on slide 11. Everything runs on one laptop against the
+full results of the 2026-11-17 run. Nothing is downloaded or recomputed live.
+
+## Before the session
+
+Do this the morning of the demo and again 10 minutes before it.
+
+- [ ] `git pull`. Check that `data/gold`, `data/out` and `reports/map.html` exist. The data isn't
+      in git, so only the laptop that ran the pipeline can do the demo.
+- [ ] `uv run pytest -q` reports 24 passed.
+- [ ] Java: `get_spark()` finds the JDK 17 under `~/.local/jdk/current` by itself. If it stops
+      with a Java version message, set `JAVA_HOME` to a JDK 17.
+- [ ] Terminal 1, the map server. Leave it running:
+      `uv run python -m http.server 8000 --bind 127.0.0.1 --directory reports`
+- [ ] Open http://localhost:8000/map.html in the browser and leave the tab open. The street map
+      needs internet. Without it, the hexagons and dots still show, on a blank background.
+- [ ] Terminal 2, in the repo root: font at least 18 pt, window wide enough that the query
+      tables don't wrap (about 140 columns).
+- [ ] Close Docker Desktop and other heavy apps. Spark is configured for 8 GB on this laptop.
+- [ ] Do a dry run of steps 1 and 2 so the uv cache is warm.
+
+## 1. The planted-effect test (about 1 min, the run takes 12 s)
+
+```bash
+uv run pytest tests/test_effect.py -v
+```
+
+Expected output: `3 passed`.
+
+Say: "Before we trust a null result, we check that the estimator can find a real effect. This test
+builds a synthetic city of 469 cells over two years. It adds the confounders we worry about: busy
+blocks get more outages, winter has more outages and darker evenings, and an open complaint raises
+crashes around the clock, like roadworks would. It then plants a lighting effect of 1.5. The
+estimator recovers 1.5 within 0.08. With nothing planted, it recovers 1.0. A naive comparison
+that ignores place and season is off by more than 15%."
+
+## 2. Hive SQL on the real tables (about 2 min, the run takes 8 s)
+
+```bash
+uv run python scripts/run_hive_queries.py --conf conf/local.yaml
+```
+
+This runs every statement in `hive/queries.sql` through Spark SQL. Locally, each table is a
+temporary view over its Parquet folder. On Dataproc, the same file runs against the Hive
+metastore. Scroll back through the output and point at these statements:
+
+| Statement | Point at |
+|---|---|
+| 0: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
+| 2: how long dark-lamp complaints stay open | 22,747 closed *before* they were created and 67,711 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% on slide 3 counts all of them. |
+| 3: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,248. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
+| 5: open complaints ranked by score | #1 is Essex St & Rivington St: 56th in arrival order. #3 at Broome St & Essex St had been open 9 days when the data was pulled, and is 5,143rd in arrival order. |
+| 6: the effects table | The main ratio is 0.948 (0.867 to 1.039), and every variant sits at about 1.0. |
+
+## 3. The map (about 2 min)
+
+Switch to the browser tab at http://localhost:8000/map.html.
+
+1. The city view: purple hexagons are where nighttime pedestrian risk and outage nights overlap.
+   Black dots are the 400 top-ranked open complaints.
+2. Zoom in on the Lower East Side (Delancey St / Essex St). Click the dot at Essex St & Rivington
+   St. The popup shows the score, days open, and rank 1 by score vs 56 by arrival.
+3. In the top-right panel, switch on "Baseline night pedestrian risk" and then "Outage nights per
+   year". Say: "The ranking comes from where pedestrians get hit at night, not from the outage
+   itself, which is what the effect estimate told us."
+
+## If something fails
+
+- **Spark won't start:** show `presentation/hive_queries_local.txt`, the same output saved from
+  a full run.
+- **The map won't load:** open `reports/map.html` straight from the file system, or show slide
+  11's screenshot and `reports/figures/06_map_city.jpg`.
+- **Short on time:** skip step 1 and keep steps 2 and 3. Those show the Big Data side and the
+  deliverable.
+
+## Likely questions
+
+- **Why is the effect null if darkness matters?** The data records when a complaint was *open*,
+  not when the lamp was dark. Reports lag failures, and unreported dark nights count as "lit".
+  Both pull the estimate toward 1.0. We can rule out a large effect of open complaints, not a
+  small effect of dark lamps.
+- **How do you know the pipeline isn't just broken?** The planted-effect test on synthetic data,
+  plus planting effects in the real data: an expected 1.43 is measured as 1.44.
+- **Why H3 and not ZIP codes or census tracts?** Equal-area cells about 66 m across are roughly a
+  block, and the six neighbours give a footprint without a distance join.
+- **Why divide by the day ratio?** A lamp can't matter in daylight. Anything else that changes
+  while a complaint is open, like roadworks or traffic, shows up in the day ratio and cancels.
+- **Why is it Big Data?** 2.3M crashes × 313k complaints, matched in space and time. The
+  exposure table alone is 98M rows (cell × day/night period × window definition).
+- **Why not just use the classifier?** Its top-10% lift is 3.1, against 2.9 for a one-line score
+  that DOT could explain to the public.
+
+## Dataproc run (Simone or Yiyuchen; needs a NetID login)
+
+The report has two TODOs that need these numbers.
+
+1. Copy the repo and `data/raw/` (about 790 MB) to the login node:
+   `rsync -a --exclude .venv --exclude metastore_db --exclude data/docker --exclude data/gold --exclude data/silver --exclude data/out . <netid>@<login-node>:lights-out/`
+2. On the login node:
+   ```bash
+   cd lights-out
+   scripts/dataproc_submit.sh <netid> 2>&1 | tee dataproc_run.log
+   # if stage 3 fails with "No module named 'h3'":
+   scripts/dataproc_submit.sh <netid> 3 8 --skip-upload --h3-mode driver 2>&1 | tee -a dataproc_run.log
+   spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<netid>.yaml 2>&1 | tee hive_run.log
+   ```
+3. Send back `dataproc_run.log` and `hive_run.log`, plus:
+   - the cluster image and Spark version (`spark-submit --version`)
+   - the number of worker nodes and their cores and memory (from the Dataproc page, or `yarn node -list`)
+   - the `=== jobs/0N_*.py took N s ===` lines, which give the run time per stage
+   - whether statement 6 in `hive_run.log` (the effects table) matches the local numbers above

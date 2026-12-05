@@ -1,0 +1,125 @@
+
+--- statement 0: SELECT year(crash_date)                         AS yr,
++----+------+-------+-------------------+------------------+
+|yr  |period|crashes|pedestrians_injured|pedestrians_killed|
++----+------+-------+-------------------+------------------+
+|2020|day   |3640   |3740               |38                |
+|2020|night |2602   |2651               |54                |
+|2021|day   |4206   |4321               |53                |
+|2021|night |2676   |2737               |64                |
+|2022|day   |4929   |5102               |51                |
+|2022|night |3125   |3183               |68                |
+|2023|day   |5008   |5186               |34                |
+|2023|night |3351   |3480               |60                |
+|2024|day   |5251   |5458               |37                |
+|2024|night |3503   |3569               |75                |
++----+------+-------+-------------------+------------------+
+only showing top 10 rows
+
+(1.6 s)
+
+--- statement 1: SELECT c.mon, c.period, c.crashes, p.hours, round(c.crashes / p.hours * 1000, 2) AS crashes_per_1000_hours
++---+------+-------+------------------+----------------------+
+|mon|period|crashes|hours             |crashes_per_1000_hours|
++---+------+-------+------------------+----------------------+
+|1  |day   |2339   |2091.5823456272224|1118.29               |
+|1  |night |2761   |3114.780177562778 |886.42                |
+|2  |day   |2335   |2111.903518232777 |1105.64               |
+|2  |night |2082   |2635.8427965563874|789.88                |
+|3  |day   |2839   |2596.8188209419463|1093.26               |
+|3  |night |1788   |2605.300360721943 |686.29                |
+|4  |day   |2630   |2796.8694057555554|940.34                |
+|4  |night |1121   |2237.9033962469452|500.92                |
+|5  |day   |3236   |3138.2824168813872|1031.14               |
+|5  |night |1023   |2066.5252583433326|495.03                |
++---+------+-------+------------------+----------------------+
+only showing top 10 rows
+
+(0.5 s)
+
+--- statement 2: SELECT CASE WHEN interval_quality = 'negative' THEN '0 closed before created'
++-----------------------+----------+
+|bucket                 |complaints|
++-----------------------+----------+
+|0 closed before created|22747     |
+|1 under 1 day          |67711     |
+|2 1-7 days             |43605     |
+|3 7-30 days            |43769     |
+|4 30-90 days           |10858     |
+|5 90 days or more      |12712     |
+|9 still open           |8782      |
++-----------------------+----------+
+
+(0.3 s)
+
+--- statement 3: SELECT c.borough, count(*) AS night_ped_crashes_during_outage
++-------------+-------------------------------+
+|borough      |night_ped_crashes_during_outage|
++-------------+-------------------------------+
+|BROOKLYN     |1248                           |
+|MANHATTAN    |981                            |
+|BRONX        |783                            |
+|QUEENS       |739                            |
+|NULL         |693                            |
+|STATEN ISLAND|55                             |
++-------------+-------------------------------+
+
+(1.7 s)
+
+--- statement 4: SELECT cell, count(*) AS outage_nights, max(n_complaints) AS most_complaints_open_at_once
++---------------+-------------+----------------------------+
+|cell           |outage_nights|most_complaints_open_at_once|
++---------------+-------------+----------------------------+
+|8a2a100e372ffff|2068         |22                          |
+|8a2a10089547fff|1935         |92                          |
+|8a2a10728d87fff|1854         |14                          |
+|8a2a100db607fff|1835         |23                          |
+|8a2a100530dffff|1723         |5                           |
+|8a2a100a124ffff|1541         |8                           |
+|8a2a1076eb27fff|1489         |8                           |
+|8a2a1005c4effff|1354         |7                           |
+|8a2a100c1a6ffff|1311         |9                           |
+|8a2a100ac24ffff|1304         |7                           |
++---------------+-------------+----------------------------+
+only showing top 10 rows
+
+(0.4 s)
+
+--- statement 5: SELECT rank_by_score, rank_by_arrival, round(score, 2) AS score, days_open, borough,
++-------------+---------------+-----+---------+---------+---------------------+---------------------+
+|rank_by_score|rank_by_arrival|score|days_open|borough  |intersection_street_1|intersection_street_2|
++-------------+---------------+-----+---------+---------+---------------------+---------------------+
+|1            |56             |6.08 |352      |MANHATTAN|ESSEX STREET         |RIVINGTON STREET     |
+|2            |482            |5.77 |256      |MANHATTAN|EDGECOMBE AVENUE     |WEST 145 STREET      |
+|3            |5143           |5.46 |9        |MANHATTAN|BROOME STREET        |ESSEX STREET         |
+|4            |6136           |5.46 |2        |MANHATTAN|BROOME STREET        |ESSEX STREET         |
+|5            |6294           |5.14 |1        |MANHATTAN|BRADHURST AVENUE     |WEST 144 STREET      |
+|6            |15             |5.04 |363      |BRONX    |EAST FORDHAM ROAD    |MARION AVENUE        |
+|7            |291            |4.72 |294      |BRONX    |EAST FORDHAM ROAD    |WEBSTER AVENUE       |
+|8            |57             |4.51 |352      |MANHATTAN|ALLEN STREET         |DELANCEY STREET      |
+|9            |3295           |4.51 |39       |MANHATTAN|DELANCEY STREET      |ALLEN STREET         |
+|10           |4235           |4.51 |17       |MANHATTAN|NULL                 |NULL                 |
++-------------+---------------+-----+---------+---------+---------------------+---------------------+
+only showing top 10 rows
+
+(0.1 s)
+
+--- statement 6: SELECT label, round(rr_night, 3) AS rr_night, round(rr_day, 3) AS rr_day,
++------------------------------------------+--------+------+-----+-----+-----+--------------------+
+|label                                     |rr_night|rr_day|ratio|lo   |hi   |night_crashes_outage|
++------------------------------------------+--------+------+-----+-----+-----+--------------------+
+|Main: closed-date window, 7-cell footprint|0.938   |0.989 |0.948|0.867|1.039|4499                |
+|Placebo complaints (lamp still works)     |1.064   |1.047 |1.016|0.797|1.298|411                 |
+|Fixed 7-day window                        |0.975   |0.96  |1.016|0.95 |1.086|2391                |
+|Placebo, fixed 7-day window               |1.007   |1.02  |0.987|0.842|1.158|342                 |
+|Closed-date window capped at 30 days      |0.988   |0.984 |1.004|0.923|1.094|2695                |
+|Same cell only (no neighbours)            |0.916   |0.964 |0.95 |0.813|1.104|1305                |
+|Coarser cell (resolution 9)               |0.93    |0.977 |0.952|0.868|1.052|4566                |
+|Excluding 30 min around sunrise/sunset    |0.938   |0.998 |0.94 |0.855|1.035|3958                |
+|Outcome: any injury crash                 |1.02    |1.027 |0.993|0.951|1.035|19715               |
+|Outcome: all crashes                      |1.016   |0.999 |1.017|0.989|1.043|47330               |
++------------------------------------------+--------+------+-----+-----+-----+--------------------+
+
+(0.0 s)
+
+all 7 statements ran
