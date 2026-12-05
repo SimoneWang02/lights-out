@@ -130,14 +130,20 @@ This is the one full-scale run on NYU's cluster. The report needs its details. I
 access no longer works, tell the team: the report then explains that the Docker cluster replaced
 Dataproc.
 
-1. Copy the repo and `data/raw/` (about 790 MB) to the login node:
-   `rsync -a --exclude .venv --exclude metastore_db --exclude 'data/docker*' --exclude data/gold --exclude data/silver --exclude data/out . <netid>@<login-node>:lights-out/`
-2. On the login node:
+1. In a terminal on the Dataproc master node (the browser SSH window is enough), get the code and
+   the exact raw data from the GitHub release (169 MB). The README section "Running on NYU
+   Dataproc" has the details.
    ```bash
-   cd lights-out
-   scripts/dataproc_submit.sh <netid> 2>&1 | tee dataproc_run.log
-   # if stage 3 fails with "No module named 'h3'":
-   scripts/dataproc_submit.sh <netid> 3 8 --skip-upload --h3-mode driver 2>&1 | tee -a dataproc_run.log
+   git clone https://github.com/SimoneWang02/lights-out.git && cd lights-out
+   curl -L https://github.com/SimoneWang02/lights-out/releases/download/data-2026-11-17/lightsout_raw_2026-11-17.tar.gz | tar xz
+   pip install --user astral h3 pyyaml folium matplotlib
+   ```
+2. Run stages 2–8, then the Hive queries. `nohup` keeps the run going if the browser window
+   closes, and `--h3-mode driver` means only the driver needs `h3`.
+   ```bash
+   nohup scripts/dataproc_submit.sh <netid> --h3-mode driver > dataproc_run.log 2>&1 &
+   tail -f dataproc_run.log        # Ctrl-C stops watching, not the run
+   # when the log ends with "done. Hive tables: ...", run the queries:
    spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<netid>.yaml 2>&1 | tee hive_run.log
    ```
 3. Send back `dataproc_run.log` and `hive_run.log`, plus:
