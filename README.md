@@ -131,7 +131,8 @@ cannot be excluded.
 
 The null is not a pipeline failure: duplicating half of the night pedestrian crashes inside
 outage windows in the real data (a planted effect of 1.5) moves the main ratio from 0.95 to
-1.44, against 1.43 expected.
+1.42 (1.29 - 1.55), against 1.43 expected (`scripts/planted_real.py`, output in
+`reports/tables/02_planted_real.csv`).
 
 The event study agrees: in the week before a report the night ÷ day ratio is 1.05
 (0.98 – 1.13) relative to the earlier baseline, and 1.03 (0.96 – 1.11) in the week after.
@@ -145,7 +146,7 @@ onward (740 night pedestrian crashes within 7 nights nearby):
 
 | Complaints handled first | Crashes covered, by score | By arrival order |
 |---|---|---|
-| 10% | 29% | 10% |
+| 10% | 30% | 10% |
 | 20% | 49% | 20% |
 | 50% | 82% | 51% |
 
@@ -155,7 +156,7 @@ crews first to places where pedestrians are hit at night anyway.
 **4. The classifier adds little over the score for pedestrian crashes.** Top-decile lift on
 the test period: logistic regression 3.1, gradient-boosted trees 3.1, priority score 2.9,
 last year's count alone 2.4 (base rate 1.3%). For the broader target "any night crash within
-7 nights" (base rate 10.7%) the models help more: PR area 0.26 against 0.21 for the score.
+7 nights" (base rate 10.7%) the models help more: PR area 0.27 against 0.21 for the score.
 
 ## Data caveats
 
