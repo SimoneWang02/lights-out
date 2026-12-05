@@ -1,6 +1,7 @@
 -- Example ad-hoc queries over the Hive tables registered by the pipeline (hive: true).
 -- Replace `lightsout` with the database name from conf/dataproc.yaml.
--- The same statements run in spark-sql; locally, read the Parquet folders under data/ instead.
+-- The same statements run in spark-sql. scripts/run_hive_queries.py runs them all, also locally
+-- with hive: false, where each table is a temporary view over its Parquet folder.
 
 USE lightsout;
 

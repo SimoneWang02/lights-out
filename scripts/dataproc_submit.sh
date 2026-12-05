@@ -55,8 +55,10 @@ for job in jobs/0[2-8]_*.py; do
   args=(--conf "$conf")
   [ "$n" -ge 3 ] && [ "$n" -le 7 ] && args+=(--h3-mode "$h3_mode")
   echo "=== $job ${args[*]} ==="
+  start=$SECONDS
   # shellcheck disable=SC2086
   spark-submit ${SPARK_SUBMIT_OPTS_EXTRA:-} --py-files lightsout.zip "$job" "${args[@]}"
+  echo "=== $job took $((SECONDS - start)) s ==="
 done
 echo -e "done. Hive tables: database lightsout_${netid}. Example queries:
   spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf $conf"

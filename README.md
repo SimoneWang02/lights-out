@@ -19,6 +19,7 @@ Or skip the local setup and use Docker (next section).
 uv sync                 # Python 3.11 environment with PySpark 3.5
 uv run pytest           # unit tests, including the planted-effect test
 ./run_all.sh            # all eight stages; ./run_all.sh 5 reruns from stage 5
+uv run python scripts/run_hive_queries.py --conf conf/local.yaml   # hive/queries.sql on the local tables
 ```
 
 | Stage | Job | Reads | Writes |
