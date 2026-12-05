@@ -87,7 +87,9 @@ def get_spark(cfg: Config, app: str = "lightsout") -> SparkSession:
     spark = b.getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")
     if s.get("hive"):
-        spark.sql(f"CREATE DATABASE IF NOT EXISTS {s['database']}")
+        # inside our data root: on a shared cluster the default Hive warehouse may not be writable
+        db = s["database"]
+        spark.sql(f"CREATE DATABASE IF NOT EXISTS {db} LOCATION '{cfg.path('warehouse')}/{db}.db'")
     return spark
 
 

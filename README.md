@@ -182,19 +182,21 @@ curl -L https://github.com/SimoneWang02/lights-out/releases/download/data-2026-1
 Then:
 
 ```bash
-scripts/dataproc_submit.sh <netid>                    # upload data/raw to HDFS, run stages 2-8
-scripts/dataproc_submit.sh <netid> 5 8 --skip-upload  # rerun stages 5-8
-scripts/dataproc_submit.sh <netid> --h3-mode driver   # h3 not installed on the executors
+scripts/dataproc_submit.sh "$(whoami)"                    # upload data/raw to HDFS, run stages 2-8
+scripts/dataproc_submit.sh "$(whoami)" 5 8 --skip-upload  # rerun stages 5-8
+scripts/dataproc_submit.sh "$(whoami)" --h3-mode driver   # h3 not installed on the executors
 ```
 
-The script fills your NetID into a copy of `conf/dataproc.yaml` (`conf/dataproc.<netid>.yaml`,
-gitignored), uploads `data/raw` to `/user/<netid>/lightsout/raw`, zips `src/lightsout` and
+The argument is your login on the cluster, whose HDFS home is `/user/<user>` (on NYU's Dataproc
+that is `<netid>_nyu_edu`, not the bare NetID). The script fills it into a copy of
+`conf/dataproc.yaml` (`conf/dataproc.<user>.yaml`, gitignored), puts the Hive database inside
+that HDFS folder, uploads `data/raw` to `/user/<user>/lightsout/raw`, zips `src/lightsout` and
 `spark-submit`s each stage.
 
 - `astral` and `pyyaml` are needed on the driver only. `h3` is needed on executors for stages
   3–7. Either ship a packed environment (pass `--archives env.tar.gz#environment
   --conf spark.pyspark.python=./environment/bin/python` through `SPARK_SUBMIT_OPTS_EXTRA`), or use
   `--h3-mode driver`, which computes cells on the driver and needs `h3` only there.
-- With `hive: true`, every table is also registered as `lightsout_<netid>.<layer>_<name>`.
+- With `hive: true`, every table is also registered as `lightsout_<user>.<layer>_<name>`.
   To run the example queries in `hive/queries.sql`:
-  `spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<netid>.yaml`.
+  `spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<user>.yaml`.
