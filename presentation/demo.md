@@ -1,26 +1,31 @@
 # Demo script
 
 The session is 15 minutes: about 10 minutes of slides (`lights-out.pptx`, with speaker notes on
-every slide), then this 5-minute live demo on slide 11. Everything runs on one laptop against the
-full results of the 2026-11-17 run. Nothing is downloaded or recomputed live.
+every slide), then this 5-minute live demo on slide 11. Everything runs on one laptop. The Spark
+cluster in Docker (a master and two workers) runs the SQL step against the full results; the
+tests and the map run directly on the laptop. Nothing is downloaded or recomputed live.
 
 ## Before the session
 
 Do this the morning of the demo and again 10 minutes before it.
 
-- [ ] `git pull`. Check that `data/gold`, `data/out` and `reports/map.html` exist. The data isn't
-      in git, so only the laptop that ran the pipeline can do the demo.
-- [ ] `uv run pytest -q` reports 24 passed.
-- [ ] Java: `get_spark()` finds the JDK 17 under `~/.local/jdk/current` by itself. If it stops
-      with a Java version message, set `JAVA_HOME` to a JDK 17.
+- [ ] `git pull`. Check that `data/docker/gold`, `data/docker/out` (the full run on the Docker
+      cluster), `metastore_db/` (its Hive tables) and `reports/map.html` exist. The data isn't in
+      git, so only the laptop that ran the pipeline can do the demo.
+- [ ] `uv run pytest -q`: every test passes.
+- [ ] Docker Desktop is running. Start the cluster and leave it up:
+      `docker compose up -d spark-master spark-worker-1 spark-worker-2`
+- [ ] Browser tab 1: http://localhost:8080. Both workers show as ALIVE.
 - [ ] Terminal 1, the map server. Leave it running:
       `uv run python -m http.server 8000 --bind 127.0.0.1 --directory reports`
-- [ ] Open http://localhost:8000/map.html in the browser and leave the tab open. The street map
-      needs internet. Without it, the hexagons and dots still show, on a blank background.
+- [ ] Browser tab 2: http://localhost:8000/map.html. The street map needs internet. Without it, the
+      hexagons and dots still show, on a blank background.
 - [ ] Terminal 2, in the repo root: font at least 18 pt, window wide enough that the query
       tables don't wrap (about 140 columns).
-- [ ] Close Docker Desktop and other heavy apps. Spark is configured for 8 GB on this laptop.
-- [ ] Do a dry run of steps 1 and 2 so the uv cache is warm.
+- [ ] Close other heavy apps. The cluster and its driver need about 8 GB.
+- [ ] Do a dry run of steps 1 and 3, so the image and the uv cache are warm. Each run of step 3
+      adds one more `lightsout-hive-queries` to Completed Applications; in the demo, click the
+      newest one.
 
 ## 1. The planted-effect test (about 1 min, the run takes 12 s)
 
@@ -37,27 +42,43 @@ crashes around the clock, like roadworks would. It then plants a lighting effect
 estimator recovers 1.5 within 0.08. With nothing planted, it recovers 1.0. A naive comparison
 that ignores place and season is off by more than 15%."
 
-## 2. Hive SQL on the real tables (about 2 min, the run takes 8 s)
+## 2. The Spark cluster (about 30 s)
+
+Switch to browser tab 1, http://localhost:8080.
+
+Say: "This is a Spark standalone cluster: one master and two workers, each with 2 cores, started
+with one `docker compose` command from the same image we all develop in. Anyone can rerun our
+pipeline on it without a cluster account. On the full data, all of stages 2 to 8 take about
+5 minutes here. The full-scale run went to NYU Dataproc, on the same jobs."
+
+## 3. Hive SQL on the cluster (about 2 min, the run takes 12 s)
 
 ```bash
-uv run python scripts/run_hive_queries.py --conf conf/local.yaml
+docker compose run --rm app uv run python scripts/run_hive_queries.py
 ```
 
-This runs every statement in `hive/queries.sql` through Spark SQL. Locally, each table is a
-temporary view over its Parquet folder. On Dataproc, the same file runs against the Hive
-metastore. Scroll back through the output and point at these statements:
+This runs `hive/queries.sql` against the Hive tables that the full cluster run registered
+(`lightsout.gold_crashes` and the others). The driver runs in the `app` container, and the work
+runs on the two workers.
+
+1. When it finishes, go to browser tab 1 (http://localhost:8080) and refresh. Under "Completed
+   Applications", click `lightsout-hive-queries`. Its "Executor Summary (2)" shows one executor on
+   each worker. In the test run they took 21 and 18 tasks. (The live job page at :4040 exists only
+   during the 12 seconds the run takes, so don't plan on showing it.)
+2. Back in the terminal, scroll up and point at these statements. The numbers are the ones the
+   output prints; statement 0 is `USE lightsout`.
 
 | Statement | Point at |
 |---|---|
-| 0: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
-| 2: how long dark-lamp complaints stay open | 22,747 closed *before* they were created and 67,711 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% on slide 3 counts all of them. |
-| 3: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,248. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
-| 5: open complaints ranked by score | #1 is Essex St & Rivington St: 56th in arrival order. #3 at Broome St & Essex St had been open 9 days when the data was pulled, and is 5,143rd in arrival order. |
-| 6: the effects table | The main ratio is 0.948 (0.867 to 1.039), and every variant sits at about 1.0. |
+| 1: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
+| 3: how long dark-lamp complaints stay open | 22,747 closed *before* they were created and 67,711 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% on slide 3 counts all of them. |
+| 4: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,248. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
+| 6: open complaints ranked by score | #1 is Essex St & Rivington St: 56th in arrival order. #3 at Broome St & Essex St had been open 9 days when the data was pulled, and is 5,143rd in arrival order. |
+| 7: the effects table | The main ratio is 0.948 (0.867 to 1.039), and every variant sits at about 1.0. |
 
-## 3. The map (about 2 min)
+## 4. The map (about 1.5 min)
 
-Switch to the browser tab at http://localhost:8000/map.html.
+Switch to browser tab 2, http://localhost:8000/map.html.
 
 1. The city view: purple hexagons are where nighttime pedestrian risk and outage nights overlap.
    Black dots are the 400 top-ranked open complaints.
@@ -67,13 +88,19 @@ Switch to the browser tab at http://localhost:8000/map.html.
    year". Say: "The ranking comes from where pedestrians get hit at night, not from the outage
    itself, which is what the effect estimate told us."
 
+After the session: `docker compose down`.
+
 ## If something fails
 
-- **Spark won't start:** show `presentation/hive_queries_local.txt`, the same output saved from
-  a full run.
+- **The cluster won't start or the query run fails:** run the same SQL without Docker. It takes
+  8 s on the full local tables:
+  `uv run python scripts/run_hive_queries.py --conf conf/local.yaml`.
+  Or show `presentation/hive_queries_local.txt`, the same output saved from a full run.
+  Without Hive there's no `USE` statement, so the local output numbers each statement one lower
+  than the table in step 3.
 - **The map won't load:** open `reports/map.html` straight from the file system, or show slide
   11's screenshot and `reports/figures/06_map_city.jpg`.
-- **Short on time:** skip step 1 and keep steps 2 and 3. Those show the Big Data side and the
+- **Short on time:** skip step 1 and keep steps 2–4. Those show the Big Data side and the
   deliverable.
 
 ## Likely questions
@@ -90,15 +117,21 @@ Switch to the browser tab at http://localhost:8000/map.html.
   while a complaint is open, like roadworks or traffic, shows up in the day ratio and cancels.
 - **Why is it Big Data?** 2.3M crashes × 313k complaints, matched in space and time. The
   exposure table alone is 98M rows (cell × day/night period × window definition).
+- **Why both Docker and Dataproc?** Docker gives everyone, graders included, the same cluster
+  with one command and no account. It runs real executors, but on one machine with a shared
+  folder instead of HDFS. Dataproc adds what Docker can't: HDFS spread over many nodes, YARN and
+  a real Hive metastore, at full scale.
 - **Why not just use the classifier?** Its top-10% lift is 3.1, against 2.9 for a one-line score
   that DOT could explain to the public.
 
 ## Dataproc run (Simone or Yiyuchen; needs a NetID login)
 
-The report has two TODOs that need these numbers.
+This is the one full-scale run on NYU's cluster. The report needs its details. If your Dataproc
+access no longer works, tell the team: the report then explains that the Docker cluster replaced
+Dataproc.
 
 1. Copy the repo and `data/raw/` (about 790 MB) to the login node:
-   `rsync -a --exclude .venv --exclude metastore_db --exclude data/docker --exclude data/gold --exclude data/silver --exclude data/out . <netid>@<login-node>:lights-out/`
+   `rsync -a --exclude .venv --exclude metastore_db --exclude 'data/docker*' --exclude data/gold --exclude data/silver --exclude data/out . <netid>@<login-node>:lights-out/`
 2. On the login node:
    ```bash
    cd lights-out
@@ -111,4 +144,4 @@ The report has two TODOs that need these numbers.
    - the cluster image and Spark version (`spark-submit --version`)
    - the number of worker nodes and their cores and memory (from the Dataproc page, or `yarn node -list`)
    - the `=== jobs/0N_*.py took N s ===` lines, which give the run time per stage
-   - whether statement 6 in `hive_run.log` (the effects table) matches the local numbers above
+   - whether statement 7 in `hive_run.log` (the effects table) matches the numbers above
