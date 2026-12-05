@@ -49,7 +49,8 @@ Switch to browser tab 1, http://localhost:8080.
 Say: "This is a Spark standalone cluster: one master and two workers, each with 2 cores, started
 with one `docker compose` command from the same image we all develop in. Anyone can rerun our
 pipeline on it without a cluster account. On the full data, all of stages 2 to 8 take about
-5 minutes here. The full-scale run went to NYU Dataproc, on the same jobs."
+5 minutes here. We ran the same jobs once on NYU Dataproc with YARN and HDFS: same results, in
+43 minutes."
 
 ## 3. Hive SQL on the cluster (about 2 min, the run takes 12 s)
 
@@ -122,7 +123,14 @@ After the session: `docker compose down`.
   folder instead of HDFS. Dataproc adds what Docker can't: HDFS spread over many nodes, YARN and
   a real Hive metastore, at full scale.
 - **Why not just use the classifier?** Its top-10% lift is 3.1, against 2.9 for a one-line score
-  that DOT could explain to the public.
+  that DOT could explain to the public. The gradient-boosted trees aren't even stable: they subsample
+  each partition, so they scored 3.12 in Docker and 2.97 on Dataproc. Logistic regression and the
+  score were identical on both.
+- **Why was Dataproc 8× slower than a laptop (43 min vs 5)?** The data is only about 1 GB, so
+  overhead dominates. Every stage starts a new YARN application on a shared cluster, H3 cells
+  were computed on the driver (`--h3-mode driver`), and Spark's default of 200 shuffle partitions
+  is far more than 1 GB needs (Docker uses 16). We capped it at 4 executors to be fair to other
+  users. We didn't measure these causes separately.
 
 ## Dataproc run (Simone or Yiyuchen; needs a NetID login)
 
