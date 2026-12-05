@@ -58,9 +58,12 @@ for job in jobs/0[2-8]_*.py; do
   [ "$n" -ge 3 ] && [ "$n" -le 7 ] && args+=(--h3-mode "$h3_mode")
   echo "=== $job ${args[*]} ==="
   start=$SECONDS
+  # client mode: the driver runs here, where the relative conf path and the --user packages
+  # (astral, h3) exist; a cluster's default may be cluster mode, with the driver on a worker.
+  # SPARK_SUBMIT_OPTS_EXTRA comes after it, so it can still override any option.
   # shellcheck disable=SC2086
-  spark-submit ${SPARK_SUBMIT_OPTS_EXTRA:-} --py-files lightsout.zip "$job" "${args[@]}"
+  spark-submit --deploy-mode client ${SPARK_SUBMIT_OPTS_EXTRA:-} --py-files lightsout.zip "$job" "${args[@]}"
   echo "=== $job took $((SECONDS - start)) s ==="
 done
 echo -e "done. Hive tables: database lightsout_${user}. Example queries:
-  spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf $conf"
+  spark-submit --deploy-mode client --py-files lightsout.zip scripts/run_hive_queries.py --conf $conf"

@@ -150,7 +150,7 @@ Dataproc.
    nohup scripts/dataproc_submit.sh "$(whoami)" --h3-mode driver > dataproc_run.log 2>&1 &
    tail -f dataproc_run.log        # Ctrl-C stops watching, not the run
    # when the log ends with "done. Hive tables: ...", run the queries:
-   spark-submit $SPARK_SUBMIT_OPTS_EXTRA --py-files lightsout.zip scripts/run_hive_queries.py --conf "conf/dataproc.$(whoami).yaml" 2>&1 | tee hive_run.log
+   spark-submit --deploy-mode client $SPARK_SUBMIT_OPTS_EXTRA --py-files lightsout.zip scripts/run_hive_queries.py --conf "conf/dataproc.$(whoami).yaml" 2>&1 | tee hive_run.log
    ```
 3. Send back `dataproc_run.log` and `hive_run.log`, plus:
    - the cluster image and Spark version (`spark-submit --version`)

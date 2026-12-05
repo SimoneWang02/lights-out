@@ -193,10 +193,13 @@ that is `<netid>_nyu_edu`, not the bare NetID). The script fills it into a copy 
 that HDFS folder, uploads `data/raw` to `/user/<user>/lightsout/raw`, zips `src/lightsout` and
 `spark-submit`s each stage.
 
+- Every stage is submitted with `--deploy-mode client`, so the driver runs on the node you
+  submit from and finds the config file and packages installed there with `pip install --user`.
 - `astral` and `pyyaml` are needed on the driver only. `h3` is needed on executors for stages
   3–7. Either ship a packed environment (pass `--archives env.tar.gz#environment
-  --conf spark.pyspark.python=./environment/bin/python` through `SPARK_SUBMIT_OPTS_EXTRA`), or use
-  `--h3-mode driver`, which computes cells on the driver and needs `h3` only there.
+  --conf spark.pyspark.python=./environment/bin/python --conf spark.pyspark.driver.python=$(which python3)`
+  through `SPARK_SUBMIT_OPTS_EXTRA`), or use `--h3-mode driver`, which computes cells on the
+  driver and needs `h3` only there.
 - With `hive: true`, every table is also registered as `lightsout_<user>.<layer>_<name>`.
   To run the example queries in `hive/queries.sql`:
-  `spark-submit --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<user>.yaml`.
+  `spark-submit --deploy-mode client --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<user>.yaml`.
