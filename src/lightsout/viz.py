@@ -243,7 +243,7 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
     expected = score * outage_nights / 365 (crashes per year expected to fall on outage nights)."""
     import folium
 
-    m = folium.Map(location=[40.73, -73.94], zoom_start=11, tiles="OpenStreetMap", prefer_canvas=True)
+    m = folium.Map(location=[40.73, -73.94], zoom_start=11, tiles="Esri.WorldStreetMap", prefer_canvas=True)  # OSM's tile servers block pages opened from disk (no Referer)
     layers = [
         ("Overlap: risk x outage nights", "expected", VIOLET_RAMP, "crashes/yr on outage nights", 3, True),
         ("Baseline night pedestrian risk", "score", BLUE_RAMP, "crashes/yr", 2, False),
