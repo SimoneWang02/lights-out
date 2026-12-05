@@ -99,7 +99,9 @@ def cell_scores(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> pd.Da
         out.append(part)
     res = pd.concat(out, ignore_index=True)
     res["raw_rate"] = res["y"] / years
-    return res[["cell", "borough", "y", "raw_rate", "prior_mean", "prior_shape", "score"]]
+    # sorted so ties in later rankings don't depend on the order Spark returned the rows in
+    return res[["cell", "borough", "y", "raw_rate", "prior_mean", "prior_shape", "score"]].sort_values(
+        "cell", ignore_index=True)
 
 
 def capture_curve(order_value: np.ndarray, outcome: np.ndarray, grid: np.ndarray) -> np.ndarray:
@@ -139,7 +141,9 @@ def holdout_complaints(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -
 
 def evaluate(scores: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Capture curves for score, arrival order and a perfect ranking, plus summary numbers."""
-    t = test.merge(scores[["cell", "score"]], on="cell", how="left")
+    # fixed row order, whatever order Spark returned: equal scores then go earliest report first
+    t = test.sort_values(["created_ts", "unique_key"], ignore_index=True)
+    t = t.merge(scores[["cell", "score"]], on="cell", how="left")
     t["score"] = t["score"].fillna(scores["score"].median())
     y = t["crashes"].to_numpy(dtype=float)
 
@@ -180,7 +184,7 @@ def open_complaints_ranked(cfg: Config, spark: SparkSession, scores: pd.DataFram
     )
     pdf = pdf.merge(scores[["cell", "score", "y"]], on="cell", how="left")
     pdf["score"] = pdf["score"].fillna(scores["score"].median())
-    pdf = pdf.sort_values(["score", "days_open"], ascending=[False, False]).reset_index(drop=True)
+    pdf = pdf.sort_values(["score", "days_open", "unique_key"], ascending=[False, False, True]).reset_index(drop=True)
     pdf["rank_by_score"] = np.arange(1, len(pdf) + 1)
     pdf["rank_by_arrival"] = pdf["created_ts"].rank(method="first").astype(int)
     return pdf

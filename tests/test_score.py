@@ -51,3 +51,19 @@ def test_evaluate_arrival_order_is_near_diagonal():
     assert summary["arrival_top20"] == pytest.approx(0.2, abs=0.06)
     assert summary["score_top20"] > 0.4
     assert (curve["perfect"] >= curve["score"] - 1e-9).all()
+
+
+def test_evaluate_ignores_row_order():
+    # Spark returns rows in partition order; with tied scores that must not change the result
+    rng = np.random.default_rng(2)
+    n = 2000
+    t = pd.DataFrame({
+        "unique_key": np.arange(n).astype(str),
+        "cell": rng.choice(["a", "b", "c"], n),
+        "created_ts": pd.Timestamp("2025-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+        "crashes": rng.poisson(0.3, n),
+    })
+    scores = pd.DataFrame({"cell": ["a", "b", "c"], "score": [1.0, 1.0, 0.5]})
+    _, first = score.evaluate(scores, t)
+    _, shuffled = score.evaluate(scores, t.sample(frac=1, random_state=3))
+    assert shuffled == first
