@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -62,6 +63,11 @@ def get_spark(cfg: Config, app: str = "lightsout") -> SparkSession:
         b = b.master(s["master"])
     if s.get("driver_memory"):
         b = b.config("spark.driver.memory", s["driver_memory"])
+    if s.get("executor_memory"):
+        b = b.config("spark.executor.memory", s["executor_memory"])
+    master = str(s.get("master") or "")
+    if master.startswith("spark://"):  # executors in other containers dial back by IP, not hostname
+        b = b.config("spark.driver.host", socket.gethostbyname(socket.gethostname()))
     b = (
         b.config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", str(s.get("shuffle_partitions", 200)))
@@ -73,7 +79,9 @@ def get_spark(cfg: Config, app: str = "lightsout") -> SparkSession:
     if not cfg.is_remote:
         b = b.config("spark.sql.warehouse.dir", cfg.path("warehouse"))
         b = b.config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
-        b = b.config("spark.ui.enabled", "false")
+        b = b.config("spark.executor.extraJavaOptions", "-Duser.timezone=UTC")
+        if master.startswith("local"):  # keep the UI on a cluster: it shows tasks per executor
+            b = b.config("spark.ui.enabled", "false")
     if s.get("hive"):
         b = b.enableHiveSupport()
     spark = b.getOrCreate()

@@ -1,17 +1,46 @@
-# One-command dev environment. From a fresh clone:
-#   docker compose run --rm app                      # unit tests
-#   docker compose run --rm app ./run_all.sh 2       # stages 2-8 on data/docker/raw
+# Dev environment plus a small Spark standalone cluster (1 master, 2 workers), all from one image.
+# From a fresh clone:
+#   docker compose run --rm app                                   # unit tests
 #   docker compose run --rm app uv run python jobs/01_ingest.py --limit 20000   # small sample download
-# The repo is mounted at /app, so edits on the host are used immediately.
+#   docker compose run --rm --service-ports app ./run_all.sh 2    # stages 2-8 on the cluster
+#   docker compose down                                           # stop the cluster
+# `run app` starts the master and workers first. Spark UIs: cluster http://localhost:8080,
+# running job http://localhost:4040 (only with --service-ports).
+# The repo is mounted at /app in every container, so the driver and both executors read and write
+# the same data/ folder (a shared volume in place of HDFS), and host edits are used immediately.
+x-node: &node
+  build: .
+  image: lightsout-dev
+  volumes:
+    - .:/app
+  working_dir: /app
+  user: "${UID:-1000}:${GID:-1000}"     # files written to data/ stay owned by you on Linux/WSL
+  environment: &env
+    TZ: UTC
+    PYSPARK_PYTHON: /opt/venv/bin/python   # executors run the image's venv (h3, lightsout)
+    SPARK_WORKER_DIR: /tmp/spark-work
+  shm_size: 1g
+
+x-worker: &worker
+  <<: *node
+  command: [/opt/venv/bin/spark-class, org.apache.spark.deploy.worker.Worker,
+            "spark://spark-master:7077", --cores, "2", --memory, 2g]
+  depends_on: [spark-master]
+  mem_limit: 3g                         # one executor: 1500m heap (conf/docker.yaml) + 2 Python workers
+
 services:
+  spark-master:
+    <<: *node
+    command: [/opt/venv/bin/spark-class, org.apache.spark.deploy.master.Master]
+    ports: ["8080:8080"]
+    mem_limit: 1g
+  spark-worker-1: *worker
+  spark-worker-2: *worker
   app:
-    build: .
-    image: lightsout-dev
-    volumes:
-      - .:/app
-    working_dir: /app
-    user: "${UID:-1000}:${GID:-1000}"   # files written to data/ stay owned by you on Linux/WSL
+    <<: *node
     environment:
+      <<: *env
       LIGHTSOUT_CONF: conf/docker.yaml
-    mem_limit: 6g                       # Spark: 3g heap + 4 Python workers (conf/docker.yaml)
-    shm_size: 1g
+    depends_on: [spark-worker-1, spark-worker-2]
+    ports: ["4040:4040"]
+    mem_limit: 3g                       # the driver only: 2g heap (conf/docker.yaml) + Python

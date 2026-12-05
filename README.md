@@ -37,21 +37,29 @@ All tables are Parquet under `data_root` from the config file. Every job takes
 `--conf conf/<name>.yaml`; analysis parameters (H3 resolution, window lengths, training cut-off)
 live there.
 
-## Run with Docker
+## Run with Docker (Spark cluster)
 
 Same setup for everyone: Java 17, Python 3.11 and the locked dependencies, from a fresh clone.
-Needs about 6 GB of memory for the container. `conf/docker.yaml` uses 4 cores and a 3 GB driver
-heap, which is enough for the sample run and keeps a 16 GB laptop responsive. On a bigger machine,
-raise `master`, `driver_memory` and the compose `mem_limit` together for a full run.
+`docker-compose.yml` starts a Spark standalone cluster from one image: a master and two workers,
+each running one executor with 2 cores and a 1.5 GB heap. The `app` container runs the driver.
+The repo is mounted at `/app` in every container, so the driver and both executors share the
+same `data/` folder, which stands in for HDFS. All four containers together need about 8 GB of
+memory.
 
 ```bash
 docker compose run --rm app                         # build the image (first time) and run the tests
 docker compose run --rm app uv run python jobs/01_ingest.py --limit 20000   # small sample download
-docker compose run --rm app ./run_all.sh 2          # stages 2-8 on that sample
+docker compose run --rm --service-ports app ./run_all.sh 2   # stages 2-8 on the cluster
 docker compose run --rm app uv run python scripts/run_hive_queries.py      # hive/queries.sql
+docker compose down                                 # stop the master and workers
 ```
 
-The container uses `conf/docker.yaml`: the same analysis settings as `conf/local.yaml`, but data
+`run app` starts the master and workers first. While a job runs, the cluster UI at
+http://localhost:8080 lists the two workers and the application, and the job UI at
+http://localhost:4040 (only with `--service-ports`) shows each stage's tasks split across both
+executors. `run_all.sh` prints how long each stage took.
+
+The containers use `conf/docker.yaml`: the same analysis settings as `conf/local.yaml`, but data
 under `data/docker/` and figures under `data/docker/reports/`, so a sample run never overwrites
 the committed results in `reports/`. Hive is on, with Spark's built-in Derby metastore
 (`metastore_db/` and `derby.log` in the repo root, both gitignored). For a full run, drop
@@ -163,7 +171,15 @@ last year's count alone 2.4 (base rate 1.3%). For the broader target "any night 
 ## Running on NYU Dataproc
 
 On the cluster's login node, from a copy of the repo that includes `data/raw` (stage 1 needs the
-internet, so run it locally first):
+internet, so run it locally first). The exact raw data behind the reported results (extracted
+2026-11-17) is attached to a GitHub release, so a fresh clone can fetch it instead:
+
+```bash
+git clone https://github.com/SimoneWang02/lights-out.git && cd lights-out
+curl -L https://github.com/SimoneWang02/lights-out/releases/download/data-2026-11-17/lightsout_raw_2026-11-17.tar.gz | tar xz
+```
+
+Then:
 
 ```bash
 scripts/dataproc_submit.sh <netid>                    # upload data/raw to HDFS, run stages 2-8

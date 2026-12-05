@@ -11,6 +11,8 @@ for job in jobs/0[1-8]_*.py; do
   n="$(basename "$job" | cut -c2)"
   if [ "$n" -ge "$first" ] && [ "$n" -le "$last" ]; then
     echo "=== $job ==="
+    start=$SECONDS
     uv run python "$job" --conf "${LIGHTSOUT_CONF:-conf/local.yaml}"
+    echo "--- $job took $((SECONDS - start)) s"
   fi
 done

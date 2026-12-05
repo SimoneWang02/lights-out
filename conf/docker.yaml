@@ -7,8 +7,9 @@ data_root: data/docker
 reports_dir: data/docker/reports
 
 spark:
-  master: "local[4]"           # each core also runs a Python worker outside the heap
-  driver_memory: 3g             # fits the 6 GB container; raise with mem_limit and cores on a bigger machine
+  master: "spark://spark-master:7077"   # the compose cluster: 2 workers, one 2-core executor each
+  driver_memory: 2g             # the driver only plans and collects; the work runs on the executors
+  executor_memory: 1500m        # per executor; fits the 2g worker / 3g container in docker-compose.yml
   shuffle_partitions: 16
   hive: true
   database: lightsout
