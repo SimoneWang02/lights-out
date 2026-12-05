@@ -110,7 +110,7 @@ nighttime pedestrian crash in the footprint within 7 nights of the report, train
 ## Results
 
 From the run of 2026-11-17, covering 2020-01-01 to 2026-11-13. Figures are in
-`reports/figures/`, the numbers behind them in `reports/tables/`, the map in `reports/map.html`.
+`reports/figures/`, the numbers behind them in `reports/tables/`, the [interactive map](reports/map.html) in `reports/map.html`.
 
 **1. No measurable rise in crash risk while a streetlight complaint is open.**
 
