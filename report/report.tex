@@ -2,7 +2,7 @@
 % Compile from this folder: pdflatex report && pdflatex report (or upload report/ and
 % reports/figures/ to Overleaf, keeping both folders side by side).
 % Sections 1-8 follow the course's "Project Report Expectations", in the same order.
-% Text in \todo{...} is still to be filled in.
+% \todo{...} marks text still to be filled in (none left at the moment).
 \documentclass[11pt]{article}
 \usepackage[letterpaper,margin=1.1in]{geometry}
 \usepackage[T1]{fontenc}
@@ -225,27 +225,41 @@ by report time, which moved the top-10\% capture share from 28.8\% to 29.6\%.
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{lr}
+\begin{tabular}{lrr}
 \toprule
-Stage & Seconds \\
+Stage & Docker cluster (s) & Dataproc (s) \\
 \midrule
-2. Clean           & 24 \\
-3. Place and time keys & 11 \\
-4. Exposure table  & 124 \\
-5. Effect estimate & 81 \\
-6. Priority score  & 13 \\
-7. MLlib models    & 52 \\
-8. Figures and map & 13 \\
+2. Clean               & 24  & 221 \\
+3. Place and time keys & 11  & 180 \\
+4. Exposure table      & 124 & 635 \\
+5. Effect estimate     & 81  & 789 \\
+6. Priority score      & 13  & 200 \\
+7. MLlib models        & 52  & 385 \\
+8. Figures and map     & 13  & 176 \\
 \midrule
-Total              & 318 \\
+Total                  & 318 & 2,586 \\
 \bottomrule
 \end{tabular}
-\caption{Run time per stage on the full data, Docker cluster.}
+\caption{Run time per stage on the full data: the Docker cluster (2 executors, 4 cores) and
+NYU Dataproc (at most 4 executors).}
 \label{tab:times}
 \end{table}
 
-\todo{Dataproc run: cluster image, number of nodes with their cores and memory, run time per
-stage, and that the result tables match the Docker run.}
+On NYU's Dataproc cluster (Spark 3.5.3; a 32-vCPU, 120\,GB master node; two 16-vCPU, 60\,GB
+primary workers and two secondary workers; the image version is not visible to students) the
+same jobs read the raw data from HDFS, wrote every table to HDFS and registered it in the
+cluster's Hive metastore. We submitted in client mode and capped the run at 4 executors so it
+would not crowd a cluster shared with other students. Every result table matches the Docker
+run: the effect estimates, the score ranking and the Hive query results digit for digit, and the
+logistic regression to four decimals. Only the gradient-boosted trees differ (ROC AUC 0.732
+against 0.743, top-10\% lift 2.97 against 3.12), for the partition reason above.
+
+The Dataproc run took 43 minutes, eight times longer than the laptop cluster
+(Table~\ref{tab:times}). At about 1\,GB of data, fixed costs outweigh the extra hardware. Likely
+causes, which we did not measure separately: every stage is a new YARN application that has to
+obtain executors on a shared cluster; H3 cells were computed on the driver, because we could
+install packages only for our own user on the master node; and the default 200 shuffle
+partitions split small tables into many tiny tasks (16 on the Docker cluster).
 
 % ---------------------------------------------------------------------------------------
 \section{Technological Challenges}
@@ -271,8 +285,18 @@ stage, and that the result tables match the Docker run.}
         into an equi-join on cell and date, which Spark partitions and shuffles efficiently.
   \item \textbf{Python libraries on executors.} H3 cells are computed in a pandas UDF, so the
         \texttt{h3} package must be installed on every executor, not only the driver. On the
-        Docker cluster every node runs the same image; for clusters where that is not
-        possible, a fallback mode computes cells on the driver.
+        Docker cluster every node runs the same image. On Dataproc we could install packages
+        only for our own user on the master node, so we used a fallback mode that computes
+        cells on the driver.
+  \item \textbf{Running on a shared cluster.} Two things on NYU's Dataproc differed from our
+        assumptions. Users log in as \texttt{<netid>\_nyu\_edu}, with HDFS home
+        \texttt{/user/<netid>\_nyu\_edu}, so our first attempt was denied when it tried to
+        create \texttt{/user/<netid>}; the submit script now takes the cluster login and checks
+        that its HDFS home exists before doing anything. The cluster also submits in YARN
+        cluster mode by default, which runs the driver in a container on a worker, without our
+        configuration file or our packages; every stage is now submitted in client mode. We
+        also create the Hive database inside our own HDFS folder, since a shared warehouse may
+        not be writable for students.
   \item \textbf{A cluster on one laptop.} The master, two workers and the driver share about
         16\,GB of memory, so heap sizes and container limits had to be set together, leaving
         room for the Python worker processes that run outside the JVM heap.
@@ -308,8 +332,6 @@ Language      & Python                & Python 3.11 \\
 \label{tab:tech}
 \end{table}
 
-% If the Dataproc run cannot happen: go back to the Docker-only wording of this section
-% (git history) and add one sentence saying why.
 Dataproc, HDFS, Spark, Hive and MLlib are used as proposed, but Dataproc ran the pipeline only
 once, on the full data, for timing and to confirm the results. We added a Spark standalone
 cluster in Docker and did all development and the live demo on it. The reasons:
@@ -329,8 +351,11 @@ cluster in Docker and did all development and the live demo on it. The reasons:
 \paragraph{Impact.} The Docker cluster is still distributed: the driver and two executors are
 separate JVMs that exchange tasks and shuffle data over the network, and the cluster UI shows
 each stage's tasks split between them. It runs on one machine, though, and has no distributed
-storage: the shared volume stands in for HDFS. The Dataproc run covers both:
-\todo{Dataproc run: what it showed, and how its run time compares with the Docker cluster.}
+storage: the shared volume stands in for HDFS. The Dataproc run covers both: the data and every
+table lived in HDFS, YARN placed the executors on separate worker machines, the tables were
+registered in the cluster's Hive metastore, and the results matched the Docker run
+(Section~\ref{sec:code-run}). It also took eight times longer, which says more about fixed
+overheads at this data size than about either platform.
 
 % ---------------------------------------------------------------------------------------
 \section{Uncovered Aspects from the Presentation}
@@ -419,7 +444,9 @@ pedestrian crash within 7 nights, 10.7\% for any nighttime crash.}
 
 \begin{enumerate}
   \item For the pedestrian target, both models only slightly beat the priority score
-        (top-10\% lift 3.1 against 2.9), so the simpler score is the practical choice.
+        (top-10\% lift 3.1 against 2.9), so the simpler score is the practical choice. On
+        Dataproc the gradient-boosted trees reached only a lift of 2.97, so even that small gain
+        is not stable from run to run.
   \item For the broader target, any nighttime crash, the models help more (PR AUC 0.27
         against 0.21).
   \item The most important features in the gradient-boosted trees are the footprint's
@@ -449,6 +476,14 @@ pedestrian crash within 7 nights, 10.7\% for any nighttime crash.}
   \item \textbf{A null result needs more proof than a positive one.} ``No effect'' could also
         mean a broken pipeline. The planted-effect test, the placebo complaints and the event
         study are what let us report the null with confidence.
+  \item \textbf{More hardware is not faster at this size.} The same jobs took 5 minutes on a
+        two-executor cluster on a laptop and 43 minutes on a shared cluster with far more
+        hardware. At about 1\,GB, startup and scheduling overhead outweigh the extra machines;
+        a cluster pays off once the data no longer fits on one machine.
+  \item \textbf{A cluster run checks the code, not only the speed.} Moving from one process to
+        two executors changed the row order Spark returned, which exposed ties in the score
+        ranking that had been broken arbitrarily. With deterministic tie-breaking, Docker and
+        Dataproc produced identical rankings.
   \item \textbf{Pin the environment early.} The Java version problem cost time on every
         laptop until a single Docker image made the environment part of the repository.
 \end{itemize}
@@ -580,7 +615,8 @@ onward, and compared with the priority score and with last year's crash count al
 \subsection{Results}
 
 All numbers come from the full run on the Docker cluster (Section~\ref{sec:code-run}), on data
-extracted on 2026-11-17, covering 1~January 2020 to 13~November 2026.
+extracted on 2026-11-17, covering 1~January 2020 to 13~November 2026. The Dataproc run reproduces
+them; only the gradient-boosted trees vary slightly.
 
 \subsubsection*{Darkness and pedestrian crashes}
 
