@@ -60,33 +60,38 @@ Code: \url{https://github.com/SimoneWang02/lights-out}
 \paragraph{Project.} Lights Out: Streetlight Outages and Nighttime Pedestrian Collisions in
 New York City.
 
-\paragraph{Summary.} New York City receives tens of thousands of 311 complaints about dark
-streetlights each year and, as far as we know, repairs them roughly in the order they arrive.
-We linked the 624,000 police-reported collisions since 2020 that have usable coordinates to
-234,000 Street Light Condition complaints (dark-lamp and placebo types, also with coordinates)
-by place (H3 hexagons with an edge of about 66\,m) and by time (sunrise and sunset for every
-date), in a PySpark pipeline that runs on NYU Dataproc with HDFS and on a two-worker Spark
-cluster in Docker, and registers its tables in a Hive metastore. Our four questions (listed
-under Objectives) come down to two: does the risk of a nighttime pedestrian crash rise while a
-streetlight complaint is open, and can collision data give a better repair order than arrival?
-Comparing each location with itself, night against day and outage against no outage, we find
-no measurable rise: the night-to-day rate ratio is 0.95 (95\% interval 0.87--1.04), and every
-sensitivity check and placebo agrees. Darkness itself clearly matters, however: evening
-rush-hour pedestrian crashes nearly double when those hours fall after sunset, while midday
-crashes rise only 14\% between the same seasons. A simple priority score
-built from each location's nighttime crash history covers 30\% of the following week's nearby
-nighttime pedestrian crashes with the top 10\% of complaints, against 10\% for arrival order.
-A Spark MLlib classifier adds little on top of the score.
+\paragraph{Summary.} Every year New Yorkers file tens of thousands of 311 complaints about dark
+streetlights, and as far as we know the city fixes them roughly in the order they come in. We
+wanted to know whether that order could be smarter. To find out, we linked the 624,000
+police-reported collisions since 2020 that have usable coordinates to 234,000 Street Light
+Condition complaints (the dark-lamp and placebo types, again only those with coordinates). The
+link works by place, using H3 hexagons with an edge of about 66\,m, and by time, using the
+actual sunrise and sunset for every date. The pipeline is written in PySpark. It runs on NYU
+Dataproc with HDFS and on a two-worker Spark cluster in Docker, and it registers its tables in
+a Hive metastore.
 
-\paragraph{Objectives.} Pedestrian safety is a central goal of the city's Vision Zero
-programme, and poor lighting is a plausible risk factor for nighttime pedestrian crashes.
-The city already publishes the two pieces of data needed to study this: every police-reported
-collision, with time, coordinates and the number of pedestrians injured or killed, and every
-311 streetlight complaint, with coordinates and the times it was opened and closed. The two
-datasets are published separately, and streetlight repairs are not, to our knowledge,
-prioritised using collision data. Answering the question means matching a multi-million-row
-crash table to hundreds of thousands of complaints in both space and time, and comparing every
-location with itself across lighting conditions. We set out to answer four questions:
+Our four questions (listed under Objectives) boil down to two. Does the risk of a nighttime
+pedestrian crash go up while a streetlight complaint is open? And can collision data produce a
+better repair order than first come, first served? For the first, we compared each location
+with itself, at night and by day, with and without an open complaint, and found no measurable
+rise. The night-to-day rate ratio is 0.95 (95\% interval 0.87 to 1.04), and every sensitivity
+check and placebo test points the same way. Darkness itself does matter. Pedestrian crashes in
+the evening rush nearly double when those hours fall after sunset, while midday crashes rise
+only 14\% between the same seasons. For the second question, a simple priority score built from
+each location's history of nighttime crashes does much better than arrival order. Its top 10\%
+of complaints cover 30\% of the nighttime pedestrian crashes that happen nearby in the following
+week, compared with 10\% for arrival order. A Spark MLlib classifier adds little on top of the
+score.
+
+\paragraph{Objectives.} Pedestrian safety is central to the city's Vision Zero programme, and
+poor lighting is a plausible reason why some pedestrians are hit at night. The city already
+publishes the data needed to look into this. One dataset has every police-reported collision,
+with its time, its location and the number of pedestrians injured or killed. The other has
+every 311 streetlight complaint, with its location and the times it was opened and closed. The
+two are published separately, and as far as we know, the city does not use collision data to
+decide which lamps to fix first. Bringing them together means matching a crash table with millions of rows
+to hundreds of thousands of complaints in both space and time, and then comparing each location
+with itself under different lighting. We set out to answer four questions:
 \begin{enumerate}
   \item How do nighttime pedestrian crashes compare with daytime ones, once day length is
         accounted for?
@@ -98,33 +103,35 @@ location with itself across lighting conditions. We set out to answer four quest
 
 \paragraph{Technologies used.}
 \begin{itemize}
-  \item Apache Spark 3.5 [5] (PySpark, Spark SQL) on NYU Dataproc, with HDFS storage, for one timed
-        run on the full data.
-  \item The same jobs on a Spark standalone cluster of one master and two workers, started
-        with Docker Compose: the reproducible environment and the live demo.
-  \item Apache Hive metastore: every table is registered as a Hive table and queried with
-        Spark SQL (Dataproc's metastore; an embedded Derby metastore in Docker).
-  \item Spark MLlib: logistic regression and gradient-boosted trees.
-  \item Parquet tables in a raw / silver / gold / out layout on a volume shared by all nodes.
-  \item H3 hexagonal grid for place, \texttt{astral} for sunrise and sunset.
-  \item matplotlib and Folium for the figures and the interactive map; Python 3.11; pytest.
+  \item Apache Spark 3.5 [5] (PySpark and Spark SQL) on NYU Dataproc with HDFS storage, used
+        for one timed run on the full data.
+  \item The same jobs on a Spark standalone cluster with one master and two workers, started
+        with Docker Compose. This is our reproducible environment, and it is what we use for
+        the live demo.
+  \item An Apache Hive metastore, in which every table is registered and then queried with Spark SQL
+        (Dataproc's own metastore, and an embedded Derby metastore in Docker).
+  \item Spark MLlib, for logistic regression and gradient-boosted trees.
+  \item Parquet tables in a raw, silver, gold and out layout, on a volume that all nodes share.
+  \item The H3 hexagonal grid for location and the Astral library for sunrise and sunset.
+  \item matplotlib and Folium for the figures and the interactive map, Python 3.11, and pytest.
 \end{itemize}
 
 % ---------------------------------------------------------------------------------------
 \section{Code Execution Instructions}
 
-The README in the repository explains how to run every stage and how the analysis works:
+The README in our repository explains how to run each stage and how the analysis works. These
+are the relevant sections:
 \begin{itemize}
   \item README: \url{https://github.com/SimoneWang02/lights-out#readme}
   \item Running on the Docker Spark cluster: \url{https://github.com/SimoneWang02/lights-out#run-with-docker-spark-cluster}
   \item How the analysis works: \url{https://github.com/SimoneWang02/lights-out#how-the-analysis-works}
   \item Running on NYU Dataproc: \url{https://github.com/SimoneWang02/lights-out#running-on-nyu-dataproc}.
-        On the cluster's master node, after cloning and downloading the raw data release,
-        \texttt{scripts/dataproc\_submit.sh "\$(whoami)"} uploads the raw data to HDFS and
-        submits stages 2--8.
+        After cloning the repository on the cluster's master node and downloading the raw
+        data release, running \texttt{scripts/dataproc\_submit.sh "\$(whoami)"} uploads the
+        raw data to HDFS and submits stages 2 to 8.
 \end{itemize}
 
-\paragraph{Quick start.} With Docker installed, from a fresh clone:
+\paragraph{Quick start.} With Docker installed, these commands work from a fresh clone:
 {\small
 \begin{verbatim}
 docker compose run --rm app                   # build the image, run the unit tests
@@ -134,12 +141,12 @@ docker compose run --rm app uv run python scripts/run_hive_queries.py
 docker compose down                           # stop the master and workers
 \end{verbatim}
 }
-\noindent The second command downloads a sample of 20,000 rows per year; drop
-\texttt{--limit} for the full data. \texttt{run app} starts the Spark master and both workers
-first. While a job runs, \url{http://localhost:8080} shows the cluster and
-\url{http://localhost:4040} shows each stage's tasks spread over the two executors. Without
-Docker, \texttt{uv sync}, \texttt{uv run pytest} and \texttt{./run\_all.sh} run the same
-pipeline in a single Spark process, given Java~17.
+\noindent The second command downloads a sample of 20,000 rows per year. Leave out
+\texttt{--limit} to get the full data. \texttt{run app} starts the Spark master and both
+workers first. While a job is running, \url{http://localhost:8080} shows the cluster and
+\url{http://localhost:4040} shows how each stage's tasks are spread over the two executors.
+Without Docker, \texttt{uv sync}, \texttt{uv run pytest} and \texttt{./run\_all.sh} run the
+same pipeline in a single Spark process, as long as Java~17 is installed.
 
 \subsection{Architecture}
 
@@ -161,39 +168,40 @@ volume and YARN schedules the executors.}
 \label{fig:arch}
 \end{figure}
 
-\paragraph{Cluster.} \texttt{docker-compose.yml} starts a Spark standalone cluster
-(Figure~\ref{fig:arch}) from one image (Java~17, Python~3.11, locked dependencies): a master, two workers that each run one
-executor with 2 cores and a 1.5\,GB heap, and an \texttt{app} container that runs the driver.
-Each executor is a separate JVM in its own container; tasks, shuffles and results move between
-them over the network, exactly as on a multi-machine cluster. The same image gives all three
-team members an identical environment.
+Figure~\ref{fig:arch} shows how the Docker set-up fits together. A Docker Compose file starts a
+Spark standalone cluster from a single image that contains Java~17, Python~3.11 and our locked
+dependencies. There is a master, two workers that each run one executor with 2 cores and a
+1.5\,GB heap, and a fourth container that runs the driver. Each executor is a separate JVM in
+its own container, so tasks, shuffles and results travel between them over the network, just
+as they would on a cluster of real machines. Because everyone uses the same image, all three of
+us work in an identical environment.
 
-\paragraph{Storage.} All intermediate data is Parquet in a medallion layout: \emph{raw} CSVs,
-\emph{silver} cleaned tables, \emph{gold} keyed tables and \emph{out} result tables. The
-repository is mounted at the same path in every container, so this shared volume plays the
-role of HDFS. With Hive enabled, every table is also registered in the metastore as
-\texttt{<database>.<layer>\_<name>}, so the results can be queried ad hoc in Hive or Spark SQL;
-\texttt{hive/queries.sql} holds example queries.
+All intermediate data is stored as Parquet in a medallion layout. The \emph{raw} layer holds
+the downloaded CSVs, \emph{silver} the cleaned tables, \emph{gold} the tables with place and
+time keys, and \emph{out} the results. The repository is mounted at the same path in every
+container, so this shared folder plays the part of HDFS. When Hive is switched on, every table
+is also registered in the metastore under its layer and table name, which means the results can
+be queried directly in Hive or Spark SQL. The repository includes a file of example queries.
 
-\paragraph{Processing.} Eight PySpark jobs (Table~\ref{tab:stages}) share one library package.
-Every job takes a configuration file that sets the Spark master, the data root and the analysis
-parameters, so the same code runs in a single process on a laptop, on the Docker cluster, and
-on Dataproc with HDFS (\texttt{conf/dataproc.yaml}; \texttt{scripts/dataproc\_submit.sh} uploads
-the raw files to HDFS and submits each stage with \texttt{spark-submit}).
+The processing is split into eight PySpark jobs (Table~\ref{tab:stages}) that share one library
+package. Each job reads a configuration file that sets the Spark master, where the data lives
+and the analysis parameters. That is what lets the same code run in a single process on a
+laptop, on the Docker cluster, and on Dataproc with HDFS, where a submit script uploads the raw
+files and submits each stage to the cluster.
 
-\paragraph{What runs on the executors.} The heavy steps are distributed: parsing and cleaning
-the 2.3 million crash rows and 313,000 complaints, assigning H3 cells (a pandas UDF), expanding
-each complaint to its footprint cells and to every day and night it was open, and joining that
-exposure table to the crashes on cell, date and period. The exposure table has 97.8 million
-rows over all window definitions and footprints, 32.0 million for the main definition alone.
-MLlib trains on the executors too. Only small aggregates reach the driver. For each estimate,
-Spark reduces the exposure join to crash counts and hours per cell, month and period (53,029
-strata for the main estimate); the driver collects those and computes the Mantel--Haenszel
-ratio and its 2,000-replicate cluster bootstrap in NumPy. The priority score fits its
-gamma--Poisson prior and ranks complaints in pandas from per-cell counts, and the figures are
-drawn from summary tables. On Dataproc, H3 cells were computed on the driver instead
-(Section~\ref{sec:challenges}), which collects the distinct coordinates and cells to the driver
-at each H3 step.
+The heavy lifting happens on the executors. They parse and clean the 2.3 million crash rows and
+313,000 complaints, assign H3 cells with a pandas UDF, expand each complaint to the cells of its
+footprint and to every day and night it was open, and join that exposure table to the crashes
+on cell, date and period. The exposure table has 97.8 million rows across all window
+definitions and footprints, and 32.0 million for the main definition alone. MLlib training also
+runs on the executors. Only small summaries reach the driver. For each estimate, Spark first reduces the joined data to crash counts and hours per
+cell, month and period, which comes to 53,029 strata for the main estimate. The driver then
+collects these and computes the Mantel--Haenszel ratio and its 2,000-replicate cluster
+bootstrap in NumPy. The priority score fits its gamma--Poisson prior and ranks complaints in
+pandas, working from per-cell counts, and the figures are drawn from summary tables. The one
+exception is Dataproc, where we computed H3 cells on the driver (see
+Section~\ref{sec:challenges}). In that mode the distinct coordinates and cells are collected to
+the driver at each H3 step.
 
 \begin{table}[h]
 \centering
@@ -218,30 +226,33 @@ Stage & Job & Writes \\
 
 \paragraph{Code layout.}
 \begin{itemize}
-  \item \texttt{jobs/}: the eight thin entry points above; \texttt{run\_all.sh} runs them in
-        order and prints each stage's run time.
-  \item \texttt{src/lightsout/}: the shared library: cleaning (\texttt{clean.py}), sun table
-        (\texttt{sun.py}), H3 keys (\texttt{geo.py}), exposure (\texttt{exposure.py}), effect
-        estimate and event study (\texttt{effect.py}, \texttt{event\_study.py}), priority
-        score (\texttt{score.py}), MLlib models (\texttt{ml.py}), figures and map
-        (\texttt{viz.py}), and the Spark session and table helpers (\texttt{spark.py},
-        \texttt{config.py}).
-  \item \texttt{conf/}: one YAML file per environment (laptop, Docker cluster, Dataproc) with
-        identical analysis parameters.
-  \item \texttt{tests/}: unit tests, including the planted-effect test
-        (Section~\ref{sec:checks}); \texttt{hive/queries.sql}: example Hive queries.
+  \item \texttt{jobs/} holds the eight thin entry points listed above, and
+        \texttt{run\_all.sh} runs them in order and prints how long each stage took.
+  \item \texttt{src/lightsout/} is the shared library: cleaning (\texttt{clean.py}), the sun
+        table (\texttt{sun.py}), H3 keys (\texttt{geo.py}), exposure (\texttt{exposure.py}),
+        the effect estimate and event study (\texttt{effect.py}, \texttt{event\_study.py}), the
+        priority score (\texttt{score.py}), the MLlib models (\texttt{ml.py}), figures and the
+        map (\texttt{viz.py}), and helpers for the Spark session and tables
+        (\texttt{spark.py}, \texttt{config.py}).
+  \item \texttt{conf/} has one YAML file per environment (laptop, Docker cluster and
+        Dataproc), all with the same analysis parameters.
+  \item \texttt{tests/} contains the unit tests, including the planted-effect test
+        (Section~\ref{sec:checks}), and \texttt{hive/queries.sql} has the example Hive queries.
 \end{itemize}
 
-\paragraph{Runs on the full data.}\label{sec:code-run}
-On the Docker cluster (two executors, 4 cores in total, on a 24-core laptop with 16\,GB of
-memory), stages 2--8 take just over 5 minutes on the full data (Table~\ref{tab:times}). Spark's
-monitoring API confirms the split: during the effect stage, the two executors ran from
-different containers and had each completed half of the tasks so far (12 and 12), writing 236
-and 168\,MB of shuffle data. The result tables match the earlier single-process run, with two
-exceptions. Gradient-boosted trees draw their 80\% subsample per partition, so their metrics
-move in the third decimal with the partition layout. The score ranking used to break ties in
-whatever order Spark returned the rows; the cluster run exposed this, and ties are now broken
-by report time, which moved the top-10\% capture share from 28.8\% to 29.6\%.
+\subsection{Running on the full data}
+\label{sec:code-run}
+
+On the Docker cluster (two executors with 4 cores in total, on a 24-core laptop with 16\,GB of
+memory), stages 2 to 8 take just over 5 minutes on the full data (Table~\ref{tab:times}). We
+used Spark's monitoring API to check that the work was really being shared. During the effect
+stage, the two executors were running in different containers and had each finished half of
+the tasks so far (12 and 12), writing 236 and 168\,MB of shuffle data. The result tables match
+our earlier single-process run, with two exceptions. Gradient-boosted trees draw their 80\%
+subsample separately in each partition, so their metrics shift in the third decimal when the
+partition layout changes. The other exception was a small bug. The score ranking used to break
+ties in whatever order Spark happened to return the rows, and the cluster run exposed this. Ties
+are now broken by report time, which moved the top-10\% capture share from 28.8\% to 29.6\%.
 
 \begin{table}[h]
 \centering
@@ -266,67 +277,73 @@ NYU Dataproc (at most 4 executors).}
 \label{tab:times}
 \end{table}
 
-On NYU's Dataproc cluster (Spark 3.5.3; a 32-vCPU, 120\,GB master node; two 16-vCPU, 60\,GB
-primary workers and two secondary workers; the image version is not visible to students) the
-same jobs read the raw data from HDFS, wrote every table to HDFS and registered it in the
-cluster's Hive metastore. We submitted in client mode and capped the run at 4 executors so it
-would not crowd a cluster shared with other students. Every result table matches the Docker
-run: the effect estimates, the score ranking and the Hive query results digit for digit, and the
-logistic regression to four decimals. Only the gradient-boosted trees differ (ROC AUC 0.732
-against 0.743, top-10\% lift 2.97 against 3.12), for the partition reason above.
+We also ran the pipeline once on NYU's Dataproc cluster. It runs Spark 3.5.3 on a 32-vCPU
+master node with 120\,GB of memory, two primary workers with 16 vCPUs and 60\,GB each, and two
+secondary workers. We could not see which image version it uses. There, the same jobs read the
+raw data from HDFS, wrote every table back to HDFS and registered it in the cluster's Hive
+metastore. We submitted in client mode and limited the run to 4 executors so that we would not
+crowd a cluster other students share. The results matched the Docker run. The effect
+estimates, the score ranking and the Hive query results were identical digit for digit, and the
+logistic regression agreed to four decimals. Only the gradient-boosted trees came out
+differently (ROC AUC 0.732 against 0.743, top-10\% lift 2.97 against 3.12), for the partition
+reason given above.
 
-The Dataproc run took 43 minutes, eight times longer than the laptop cluster
+The Dataproc run took 43 minutes, eight times as long as the laptop cluster
 (Table~\ref{tab:times}). We did not measure the causes separately, and the two runs differ in
-more than hardware: on Dataproc every stage was a new YARN application that had to obtain
-executors on a shared queue, capped at 4 executors; H3 cells were computed on the driver,
-because we could install packages only for our own user on the master node; and our Dataproc
-configuration used 200 shuffle partitions (\texttt{conf/dataproc.yaml}) against 16 on the
-Docker cluster, which splits small tables into many tiny tasks. The timing therefore compares
-two set-ups, not two platforms.
+more than hardware. On Dataproc every stage was a new YARN application that had to get
+executors from a shared queue, with a cap of 4. H3 cells were computed on the driver, because we
+could only install packages for our own user on the master node. And our Dataproc configuration
+file set 200 shuffle partitions, against 16 on the Docker cluster, which splits small tables
+into many tiny tasks. So the timing compares two set-ups rather than two platforms.
 
 % ---------------------------------------------------------------------------------------
 \section{Technological Challenges}
 \label{sec:challenges}
 
-\begin{itemize}
-  \item \textbf{Java version.} Spark~3.5 fails on Java~21 with
-        \texttt{sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not
-        available} as soon as Arrow is used, and JVM flags do not fix it. We pinned Java~17,
-        added a check that stops with a clear message before Spark starts, and moved the
-        team to one Docker image so nobody depends on their own Java install.
-  \item \textbf{Unreliable repair times.} 14\% of dark-lamp complaints close before they
-        were created and 34\% close within a day, so \texttt{closed\_date} cannot be trusted
-        as the repair time. We run two outage-window definitions side by side, one of which
-        ignores \texttt{closed\_date} entirely (Section~\ref{sec:effect}).
-  \item \textbf{Time zones and daylight saving.} Both datasets record New York wall-clock time
-        with no zone, and Spark shifts or rejects such timestamps around daylight-saving
-        changes. We set the session time zone to UTC and never convert, so every timestamp
-        stays in wall-clock time, and convert sunrise and sunset to the same convention. A
-        crash at 01:30 is assigned to the previous evening's night.
-  \item \textbf{Matching in space and time.} A distance join between 624,000 crashes and
-        234,000 complaints with coordinates, repeated for every night, would be expensive. Giving every record
-        an H3 cell and expanding each complaint to its footprint cells turns the spatial match
-        into an equi-join on cell and date, which Spark partitions and shuffles efficiently.
-  \item \textbf{Python libraries on executors.} H3 cells are computed in a pandas UDF, so the
-        \texttt{h3} package must be installed on every executor, not only the driver. On the
-        Docker cluster every node runs the same image. On Dataproc we could install packages
-        only for our own user on the master node, so we used a fallback mode that computes
-        cells on the driver.
-  \item \textbf{Running on a shared cluster.} Two things on NYU's Dataproc differed from our
-        assumptions. Users log in as \texttt{<netid>\_nyu\_edu}, with HDFS home
-        \texttt{/user/<netid>\_nyu\_edu}, so our first attempt was denied when it tried to
-        create \texttt{/user/<netid>}; the submit script now takes the cluster login and checks
-        that its HDFS home exists before doing anything. The cluster also submits in YARN
-        cluster mode by default, which runs the driver in a container on a worker, without our
-        configuration file or our packages; every stage is now submitted in client mode. We
-        also create the Hive database inside our own HDFS folder, since a shared warehouse may
-        not be writable for students.
-  \item \textbf{A cluster on one laptop.} The master, two workers and the driver share about
-        16\,GB of memory, so heap sizes and container limits had to be set together, leaving
-        room for the Python worker processes that run outside the JVM heap.
-  \item \textbf{Missing coordinates.} 18\% of complaints and 7\% of crashes have no usable
-        coordinates and had to be excluded (Section~\ref{sec:data}).
-\end{itemize}
+The first problem we hit was Java. Spark~3.5 fails on Java~21 with
+\texttt{sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not available} as soon
+as Arrow is used, and no JVM flag we tried fixed it. We pinned Java~17, added a check that
+stops with a clear message before Spark starts, and eventually moved the whole team onto one
+Docker image so that nobody depends on their own Java install.
+
+Next came the data itself. Of the dark-lamp complaints, 14\% are closed before they were
+created and 34\% are closed within a day, so the closed date cannot be trusted as the time of
+the repair. Our answer was to run two definitions of the outage window side by side, one of
+which ignores the closed date completely (Section~\ref{sec:effect}).
+
+Time zones caused a subtler problem. Both datasets record New York wall-clock time without a
+time zone, and Spark shifts or rejects such timestamps around the daylight-saving changes. We
+set the session time zone to UTC and never convert anything, so every timestamp stays in
+wall-clock time, and we convert sunrise and sunset to the same convention. A crash at 01:30
+counts towards the previous evening's night.
+
+Matching crashes to complaints was the main performance question. A distance join between
+624,000 crashes and 234,000 complaints with coordinates, repeated for every night, would be very
+expensive. Instead, we give every record an H3 cell and expand each complaint to the cells of
+its footprint. The spatial match then becomes an equi-join on cell and date, which Spark can
+partition and shuffle efficiently.
+
+Python libraries were another issue. H3 cells are computed in a pandas UDF, so the H3 library
+has to be installed on every executor and not just on the driver. On the Docker cluster this
+comes for free, since every node runs the same image. On Dataproc we could only install
+packages for our own user on the master node, so we fell back to a mode that computes the cells
+on the driver.
+
+Running on a shared cluster brought a few surprises. Users on NYU's Dataproc log in with their
+NetID followed by ``\_nyu\_edu'', and their HDFS home folder is named the same way. Our first
+attempt used the bare NetID and was denied when it tried to create its folder. The submit script
+now takes the cluster login as an argument and checks that its HDFS home exists before doing
+anything else. The cluster also submits jobs in YARN cluster mode by default, which runs the
+driver in a container on a worker that has neither our configuration file nor our packages, so
+we now submit every stage in client mode. We also create the Hive database inside our own HDFS
+folder, because a shared warehouse may not be writable for students.
+
+Running a whole cluster on one laptop took some care as well. The master, the two workers and
+the driver share about 16\,GB of memory, so we had to set heap sizes and container limits
+together and leave room for the Python worker processes, which run outside the JVM heap.
+
+Finally, 18\% of complaints and 7\% of crashes have no usable coordinates, and we had to leave
+them out (Section~\ref{sec:data}).
 
 % ---------------------------------------------------------------------------------------
 \section{Changes in Technology}
@@ -356,74 +373,84 @@ Language      & Python                & Python 3.11 \\
 \label{tab:tech}
 \end{table}
 
-Table~\ref{tab:tech} compares the proposal with what we used. Dataproc, HDFS, Spark and MLlib
-are used as proposed, and Hive as a metastore queried with Spark SQL rather than through the
-Hive command line (an example query and its output are in Table~\ref{tab:hive}). Dataproc
-ran the pipeline only once, on the full data, for timing and to confirm the results. We added a Spark standalone
-cluster in Docker and did all development and the live demo on it. The reasons:
+Table~\ref{tab:tech} compares what we proposed with what we used. Dataproc, HDFS, Spark and
+MLlib are used as planned. Hive is used as a metastore that we query with Spark SQL rather than
+through the Hive command line, and Table~\ref{tab:hive} shows an example query with its output.
+The biggest change is that Dataproc ran the pipeline only once, on the full data, to time it
+and to confirm the results. All development and the live demo happened on a Spark standalone
+cluster in Docker that we added. We had three reasons for this.
 \begin{itemize}
-  \item \textbf{Data size.} The proposal expected the join to be impractical on a single
-        machine. In practice both datasets together are about 0.8\,GB of CSV, and once both
-        tables are keyed by H3 cell and date the spatial match is an equi-join that a small
-        cluster on one laptop handles in minutes (Section~\ref{sec:code-run}). Developing
-        there was faster than waiting for a shared cluster.
-  \item \textbf{One environment for the whole team.} The Java~21 problem showed how easily
-        three laptops drift apart. One image used by every node and every team member removed
-        that class of problem, and anyone can reproduce the results from a fresh clone.
-  \item \textbf{A demo that cannot fail on access.} The live demo runs on the presenter's
-        laptop and does not depend on cluster access, queues or the network.
+  \item The data turned out to be smaller than we expected. The proposal assumed the join
+        would be impractical on one machine, but the two datasets together are only about
+        0.8\,GB of CSV. Once both tables are keyed by H3 cell and date, the spatial match is an
+        equi-join that a small cluster on one laptop finishes in minutes
+        (Section~\ref{sec:code-run}), and developing there was faster than waiting for a
+        shared cluster.
+  \item We wanted one environment for the whole team. The Java~21 problem showed how easily
+        three laptops drift apart. With one image for every node and every team member, that
+        kind of problem went away, and anyone can reproduce our results from a fresh clone.
+  \item We wanted a demo that cannot fail because of access problems. The live demo runs on
+        the presenter's laptop and does not depend on cluster access, queues or the network.
 \end{itemize}
 
-\paragraph{Impact.} The Docker cluster is still distributed: the driver and two executors are
-separate JVMs that exchange tasks and shuffle data over the network, and the cluster UI shows
-each stage's tasks split between them. It runs on one machine, though, and has no distributed
-storage: the shared volume stands in for HDFS. The Dataproc run covers both: the data and every
-table lived in HDFS, YARN placed the executors on separate worker machines, the tables were
-registered in the cluster's Hive metastore, and the results matched the Docker run. It also
-took eight times longer, but with a different configuration (Section~\ref{sec:code-run}), so
-the run time compares two set-ups rather than two platforms.
+\paragraph{Impact.} The Docker cluster is still a distributed system. The driver and the two
+executors are separate JVMs that exchange tasks and shuffle data over the network, and the
+cluster UI shows each stage's tasks split between them. It does run on a single machine,
+though, and it has no distributed storage, since the shared folder stands in for HDFS. The
+Dataproc run fills both gaps. There, the data and every table lived in HDFS, YARN placed the
+executors on separate worker machines, the tables were registered in the cluster's Hive
+metastore, and the results matched the Docker run. That run also took eight times as long, but
+it used a different configuration (Section~\ref{sec:code-run}), so the comparison is between two
+set-ups rather than two platforms.
 
 % ---------------------------------------------------------------------------------------
 \section{Uncovered Aspects from the Presentation}
 % Adjust after the demo: keep here whatever the 15 minutes did not cover.
 
-The presentation focused on the headline estimate and the ranking. This section covers the
-checks behind the null result and the classifier in more detail. The terms used here (outage
-windows, the 7-cell footprint, the night-to-day ratio and the priority score) are defined in
-the Method section (Section~\ref{sec:method}).
+In the presentation we concentrated on the headline estimate and the ranking. Here we go
+through the checks behind the null result and the classifier in more detail. The terms we use
+(outage windows, the 7-cell footprint, the night-to-day ratio and the priority score) are
+defined in the Method section (Section~\ref{sec:method}).
 
 \subsection{Checks on the estimate}
 \label{sec:checks}
+
+A result of ``no effect'' is only convincing if the method could have found an effect, so we
+ran four kinds of checks.
 \begin{itemize}
-  \item \textbf{Placebo complaints.} Open base doors, exposed wiring and lamps burning by day:
-        the lamp still works, so these should show no night effect.
-  \item \textbf{Event study.} Crash rates in the footprint for the 28 nights before and after
-        each report, without using the closed date. It uses \emph{index} complaints only (no
-        earlier complaint of the same kind in the same cell within the previous 56 days, so
-        follow-up reports do not blur the picture) and leaves out ``Lamppost Knocked Down'',
-        because a crash is often what knocked the post down: about 124,000 dark-lamp
-        complaints.
-  \item \textbf{Sensitivity grid.} Window definition, footprint size, cell resolution,
-        excluding 30 minutes around sunrise and sunset, and other crash outcomes.
-  \item \textbf{Planted effect.} A unit test builds a synthetic city with a known effect of
-        1.5 and deliberate confounding by place and season; the estimator recovers 1.5, and
-        1.0 when nothing is planted. On the real data, \texttt{scripts/planted\_real.py}
-        duplicates a random half of the night pedestrian crashes inside outage windows (main
-        definition), which multiplies them by 1.51. The main estimate moves from 0.95 to 1.42
-        (1.29--1.55), against 1.43 expected ($0.948 \times 1.51$); the output is in
+  \item \textbf{Placebo complaints.} Some complaints are about problems that leave the lamp
+        working, such as an open base door, exposed wiring or a lamp that burns during the day.
+        These should show no night effect at all.
+  \item \textbf{Event study.} We look at crash rates in the footprint for the 28 nights before
+        and after each report, without using the closed date. Only \emph{index} complaints are
+        used, meaning there was no earlier complaint of the same kind in the same cell in the
+        previous 56 days, so follow-up reports do not blur the picture. We also leave out
+        ``Lamppost Knocked Down'', because a crash is often what knocked the post down. That
+        leaves about 124,000 dark-lamp complaints.
+  \item \textbf{Sensitivity grid.} We vary the window definition, the footprint size and the
+        cell resolution, exclude the 30 minutes around sunrise and sunset, and try other crash
+        outcomes.
+  \item \textbf{Planted effect.} A unit test builds a synthetic city with a known effect of 1.5
+        and deliberate confounding by place and season. The estimator recovers 1.5, and 1.0
+        when nothing is planted. We also planted an effect in the real data.
+        \texttt{scripts/planted\_real.py} duplicates a random half of the night pedestrian
+        crashes inside outage windows (main definition), which multiplies them by 1.51. The
+        main estimate then moves from 0.95 to 1.42 (1.29 to 1.55), close to the 1.43 we would
+        expect ($0.948 \times 1.51$). The output is saved in
         \texttt{reports/tables/02\_planted\_real.csv}.
 \end{itemize}
 
-Every variant sits at 1.0 within its interval (Table~\ref{tab:effects}). For pedestrian crashes
-the intervals rule out an increase larger than roughly 4--9\%, depending on the window
-definition, and the placebo complaints also sit at 1.0, as they should. The event study agrees
-(Figure~\ref{fig:event}): in the week before a report (nights $-7$ to $-1$), the night-to-day
-ratio is 1.05 (0.98--1.13) relative to the baseline of nights $-28$ to $-8$, and 1.03
-(0.96--1.11) in the week after (nights 0 to 6). These intervals are simple Poisson intervals on
-the four crash counts. Unlike the bootstrap behind Table~\ref{tab:effects}, they ignore
-clustering and the overlap of neighbouring footprints, so the true uncertainty is larger; both
-already include 1.0. The point estimate before the report (1.05) leans the way one would expect
-if lamps fail some nights before anyone reports them (see the Interpretation paragraph in
+Every variant sits at 1.0 within its interval (Table~\ref{tab:effects}). For pedestrian
+crashes, the intervals rule out an increase of more than roughly 4 to 9\%, depending on how the
+window is defined, and the placebo complaints also sit at 1.0, as they should. The event study
+tells the same story (Figure~\ref{fig:event}). In the week before a report (nights $-7$ to
+$-1$), the night-to-day ratio is 1.05 (0.98 to 1.13) compared with the baseline of nights $-28$
+to $-8$, and in the week after (nights 0 to 6) it is 1.03 (0.96 to 1.11). These are simple
+Poisson intervals on the four crash counts. Unlike the bootstrap behind
+Table~\ref{tab:effects}, they ignore clustering and the overlap between neighbouring
+footprints, so the real uncertainty is larger, and both already include 1.0. The slightly
+higher point estimate before the report (1.05) leans the way we would expect if lamps go out
+some nights before anyone reports them (see the Interpretation paragraph in
 Section~\ref{sec:results}).
 
 \begin{table}[h]
@@ -463,13 +490,14 @@ complaints (right).}
 \subsection{Machine-learning classifier}
 
 Table~\ref{tab:ml} and Figure~\ref{fig:models} compare the two MLlib models with the priority
-score on the 57,343 test complaints, for two targets. \emph{Top-10\% lift} is the share of
-complaints followed by a crash among the 10\% ranked highest, divided by the base rate
-(1.0 means no better than chance). \emph{PR AUC} is the area under the precision-recall curve,
-which for a rare outcome says more than ROC AUC; chance level equals the base rate. Lift counts
-complaints followed by at least one crash, whereas the capture share in Table~\ref{tab:capture}
-counts crashes, so a complaint near several crashes counts several times there. That is why
-the score's top 10\% reaches 30\% of crashes but has a lift of 2.9.
+score on the 57,343 test complaints, for two different targets. Two of the measures need a
+short explanation. \emph{Top-10\% lift} is the share of complaints followed by a crash among
+the 10\% ranked highest, divided by the base rate, so 1.0 means no better than chance.
+\emph{PR AUC} is the area under the precision-recall curve. For a rare outcome it says more than
+ROC AUC, and its chance level equals the base rate. Lift counts complaints that are followed by
+at least one crash, while the capture share in Table~\ref{tab:capture} counts crashes, so a
+complaint near several crashes counts several times there. That is why the score's top 10\%
+reaches 30\% of crashes but has a lift of 2.9.
 
 \begin{table}[h]
 \centering
@@ -491,16 +519,17 @@ for a nighttime pedestrian crash within 7 nights, 10.7\% for any nighttime crash
 \label{tab:ml}
 \end{table}
 
+\noindent What we take from these numbers:
 \begin{enumerate}
-  \item For the pedestrian target, both models only slightly beat the priority score
-        (top-10\% lift 3.1 against 2.9), so the simpler score is the practical choice. On
-        Dataproc the gradient-boosted trees reached only a lift of 2.97, so even that small gain
-        is not stable from run to run.
-  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.27
-        against 0.21, lift 2.9 against 2.4).
-  \item The most important features in the gradient-boosted trees are the footprint's
-        daytime and nighttime crash counts over the previous year and the night length,
-        again pointing to location history rather than the outage.
+  \item For the pedestrian target, both models beat the priority score only slightly (top-10\%
+        lift 3.1 against 2.9), so the simpler score is the practical choice. On Dataproc the
+        gradient-boosted trees reached a lift of only 2.97, so even that small gain does not
+        hold up from run to run.
+  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.27 against
+        0.21, lift 2.9 against 2.4).
+  \item The features that matter most in the gradient-boosted trees are the footprint's daytime
+        and nighttime crash counts over the previous year and the length of the night. Again,
+        what predicts crashes is the location's history, not the outage.
 \end{enumerate}
 
 \begin{figure}[h]
@@ -514,46 +543,48 @@ for a nighttime pedestrian crash within 7 nights, 10.7\% for any nighttime crash
 % ---------------------------------------------------------------------------------------
 \section{Lessons Learned}
 
-\begin{itemize}
-  \item \textbf{What worked: configuration over code paths.} Every job reads one YAML file
-        for the Spark master, data location and analysis parameters, so moving from a single
-        process to the Docker cluster changed configuration, not analysis code.
-  \item \textbf{What worked: a medallion layout.} Writing every stage to Parquet let us rerun
-        from any stage, for example re-estimating effects without re-cleaning the data.
-  \item \textbf{Data quality decides the design.} The unreliable \texttt{closed\_date} and the
-        missing coordinates shaped the method more than any modelling choice did.
-  \item \textbf{A null result needs more proof than a positive one.} ``No effect'' could also
-        mean a broken pipeline. The planted-effect test, the placebo complaints and the event
-        study are what let us report the null with confidence.
-  \item \textbf{A bigger cluster is not automatically faster.} The same jobs took 5 minutes on
-        a two-executor cluster on a laptop and 43 minutes on Dataproc. The Dataproc run also
-        differed in configuration (H3 on the driver, 200 instead of 16 shuffle partitions, at
-        most 4 executors on a shared queue), so we cannot say how much each factor cost. A fair
-        comparison needs the same settings on both (Section~\ref{sec:future}).
-  \item \textbf{A cluster run checks the code, not only the speed.} Moving from one process to
-        two executors changed the row order Spark returned, which exposed ties in the score
-        ranking that had been broken arbitrarily. With deterministic tie-breaking, Docker and
-        Dataproc produced identical rankings.
-  \item \textbf{Pin the environment early.} The Java version problem cost time on every
-        laptop until a single Docker image made the environment part of the repository.
-\end{itemize}
+A few things worked well. Putting every setting in configuration rather than in code paid off.
+Each job reads one YAML file for the Spark master, the data location and the analysis
+parameters, so moving from a single process to the Docker cluster meant changing configuration,
+not analysis code. Writing every stage to Parquet in a medallion layout meant we could rerun
+from any point, for example re-estimating the effects without cleaning the data again.
+
+Some lessons came from the data. The unreliable closed date and the missing coordinates shaped
+our method more than any modelling choice did. We also learned that a null result needs more
+evidence than a positive one, because ``no effect'' can just as easily mean a broken pipeline.
+The planted-effect test, the placebo complaints and the event study are what let us report the
+null with confidence.
+
+Others came from running on clusters. A bigger cluster is not automatically faster. The same
+jobs took 5 minutes on a two-executor cluster on a laptop and 43 minutes on Dataproc, but the
+Dataproc run also differed in configuration (H3 on the driver, 200 instead of 16 shuffle
+partitions, and at most 4 executors on a shared queue), so we cannot say how much each factor
+cost. A fair comparison needs the same settings on both (Section~\ref{sec:future}). Running on a
+cluster also tests the code, not just the speed. Moving from one process to two executors
+changed the order in which Spark returned rows, which exposed ties in the score ranking that had
+been broken arbitrarily. Once we broke ties deterministically, Docker and Dataproc produced
+identical rankings.
+
+Finally, next time we would pin the environment earlier. The Java version problem cost time on
+every laptop until a single Docker image made the environment part of the repository.
 
 % ---------------------------------------------------------------------------------------
 \section{Future Improvements}
 \label{sec:future}
 
+With more time, we would work on the following.
 \begin{enumerate}
-  \item \textbf{Scaling study.} Run the same jobs on Dataproc with the Docker run's settings
-        (16 shuffle partitions, H3 on the executors) and with 2, 4 and 8 workers, and measure
-        how run time scales with cluster size.
-  \item \textbf{Better outage timing.} DOT work-order data with real repair times would
-        replace the unreliable \texttt{closed\_date} and sharpen the estimate.
-  \item \textbf{Recover lost complaints.} Most complaints without coordinates carry street
-        names and could be geocoded, adding back about 18\% of the data.
-  \item \textbf{Exposure.} Pedestrian counts or traffic volume would turn crash counts into
-        risk per person.
-  \item \textbf{Operational use.} Run the score daily on new complaints and publish the
-        ranked list alongside the 311 queue.
+  \item A proper scaling study. We would run the same jobs on Dataproc with the Docker run's
+        settings (16 shuffle partitions, H3 on the executors) and with 2, 4 and 8 workers, and
+        measure how run time scales with cluster size.
+  \item Better outage timing. DOT work-order data with real repair times would replace the
+        unreliable closed date and sharpen the estimate.
+  \item Recovering lost complaints. Most complaints without coordinates still have street
+        names and could be geocoded, which would add back about 18\% of the data.
+  \item Measuring exposure. Pedestrian counts or traffic volumes would let us turn crash counts
+        into risk per person.
+  \item Putting the score to use. It could run daily on new complaints, with the ranked list
+        published next to the 311 queue.
 \end{enumerate}
 
 % ---------------------------------------------------------------------------------------
@@ -562,45 +593,47 @@ for a nighttime pedestrian crash within 7 nights, 10.7\% for any nighttime crash
 \subsection{Data sources}
 \label{sec:data}
 
-Code repository [7]: \url{https://github.com/SimoneWang02/lights-out}. Both datasets come from NYC Open Data and were downloaded through
-its SoQL API as one CSV per calendar year (yearly files are faster than the single 450\,MB
-export and a failed year can simply be retried). The extraction date was 2026-11-17. That
-exact extract is attached to the repository as a GitHub release
-(\url{https://github.com/SimoneWang02/lights-out/releases/tag/data-2026-11-17}), so the
-results can be reproduced without downloading the data again.
+Our code is in the repository [7] at \url{https://github.com/SimoneWang02/lights-out}. Both
+datasets come from NYC Open Data. We downloaded them through its SoQL API as one CSV per
+calendar year, because yearly files download faster than the single 450\,MB export and a failed
+year can simply be retried. The data was extracted on 2026-11-17, and that exact extract is
+attached to the repository as a GitHub release
+(\url{https://github.com/SimoneWang02/lights-out/releases/tag/data-2026-11-17}), so the results
+can be reproduced without downloading everything again.
 
 \begin{itemize}
   \item \textbf{Motor Vehicle Collisions -- Crashes} (NYPD) [1],
         \url{https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95}:
-        2,305,982 rows from July 2012, 29 columns including crash date and time, coordinates,
-        borough and the number of pedestrians injured and killed. The linked analysis uses the
-        674,047 crashes since 1~January 2020, of which 57,113 involved an injured or killed
-        pedestrian.
+        2,305,982 rows going back to July 2012, with 29 columns including the crash date and
+        time, coordinates, borough and the number of pedestrians injured and killed. Our
+        analysis uses the 674,047 crashes since 1~January 2020, of which 57,113 involved an
+        injured or killed pedestrian.
   \item \textbf{311 Service Requests, Street Light Condition} [2],
         \url{https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9}:
-        313,487 complaints since 2020. We grouped the problem descriptors into three kinds:
-        \emph{dark} (lamp out, dim, cycling or missing, or lamppost knocked down; 253,655),
-        \emph{placebo} (problems where the lamp still works: base door open or damaged,
-        exposed wiring, foreign attachment, or a lamp burning by day; 30,369) and
-        \emph{other} (29,463).
+        313,487 complaints since 2020. We grouped the problem descriptors into three kinds.
+        \emph{Dark} complaints (253,655) cover lamps that are out, dim, cycling or missing, and
+        lampposts that were knocked down. \emph{Placebo} complaints (30,369) are about problems
+        where the lamp still works: a base door that is open or damaged, exposed wiring, a
+        foreign attachment, or a lamp burning during the day. The rest are \emph{other}
+        (29,463).
 \end{itemize}
 
-\paragraph{Data quality.} Cleaning surfaced problems that shaped the design:
+\paragraph{Data quality.} Cleaning the data turned up several problems that shaped the design.
 \begin{itemize}
-  \item 7\% of crashes since 2020 (49,659) and 18\% of complaints (57,171) have no usable
-        coordinates and are excluded.
-  \item The complaint \texttt{closed\_date} is not a reliable repair time: 34,363 dark-lamp
-        complaints (14\%) close \emph{before} they were created, 86,015 (34\%) close within a
-        day, and the resolution text is one generic sentence. We therefore run two outage
-        window definitions side by side (Section~\ref{sec:effect}).
-  \item A complaint marks when someone \emph{reported} a lamp, not when it failed, and crashes
-        are police-reported only.
+  \item Of the crashes since 2020, 7\% (49,659) have no usable coordinates, and neither do 18\%
+        of complaints (57,171). We exclude them.
+  \item The closed date on a complaint is not a reliable repair time. Of the dark-lamp
+        complaints, 34,363 (14\%) are closed \emph{before} they were created and 86,015 (34\%)
+        are closed within a day, and the resolution text is one generic sentence. That is why we
+        run two definitions of the outage window side by side (Section~\ref{sec:effect}).
+  \item A complaint records when someone \emph{reported} a lamp, not when it failed, and a
+        crash only appears in the data if the police reported it.
 \end{itemize}
 
 \subsection{Method}
 \label{sec:method}
 
-The work ran in four phases: collecting and cleaning both datasets, giving every record a
+The work fell into four phases: collecting and cleaning both datasets, giving every record a
 place key and a time key, estimating the effect of an open complaint, and building and
 evaluating the priority ranking (Figure~\ref{fig:flow}).
 
@@ -623,65 +656,66 @@ evaluating the priority ranking (Figure~\ref{fig:flow}).
 \label{fig:flow}
 \end{figure}
 
-\paragraph{Space.} Each crash and complaint gets an H3 cell [3] at resolution~10 (hexagon edge
-about 66\,m). A complaint's \emph{footprint} is its own cell plus the six neighbours, roughly
-a block in every direction.
+\paragraph{Space.} Each crash and complaint gets an H3 cell [3] at resolution~10, a hexagon with
+an edge of about 66\,m. A complaint's \emph{footprint} is its own cell plus the six around it,
+roughly a block in every direction.
 
-\paragraph{Time.} Sunrise and sunset for every date come from the \texttt{astral} library [4],
-so day and night follow the real season rather than fixed clock hours. A crash is
-\emph{night} if it happens before sunrise or after sunset; a crash at 01:30 belongs to the
-previous evening's night. All timestamps are kept in New York wall-clock time.
+\paragraph{Time.} Sunrise and sunset for every date come from the Astral library [4], so day and
+night follow the real seasons rather than fixed clock hours. A crash counts as \emph{night} if
+it happens before sunrise or after sunset, and a crash at 01:30 belongs to the previous
+evening's night. All timestamps are kept in New York wall-clock time.
 
 \paragraph{Outage windows.}
 \label{sec:effect}
-Because \texttt{closed\_date} is unreliable, two definitions run side by side: \textbf{A},
-from creation to closure, capped at 90 days, with closed-before-created rows excluded; and
-\textbf{B}, a fixed 7 nights after the report, ignoring \texttt{closed\_date} entirely. The
-exposure table (stage 4) records, for every cell and every day or night period, whether a
-complaint footprint covered it.
+Because the closed date is unreliable, we use two definitions side by side. Definition
+\textbf{A} runs from creation to closure, is capped at 90 days, and leaves out complaints closed
+before they were created. Definition \textbf{B} is simply the 7 nights after the report,
+ignoring the closed date entirely. The exposure table (stage 4) records, for every cell and
+every day or night, whether a complaint footprint covered it.
 
-\paragraph{Effect estimate.} Every (cell, month) acts as its own control. Within it, night
-hours are split into outage and non-outage, and crash rates are compared with a
-Mantel--Haenszel rate ratio [6] $RR_{\text{night}}$. The same ratio is computed for daytime
-crashes. A dead lamp cannot matter in daylight, so $RR_{\text{day}}$ captures everything else
-that differs while a complaint is open (road works, traffic, reporting habits). The headline
-number is
+\paragraph{Effect estimate.} Each combination of cell and month acts as its own control. Within
+it, night hours are split into those with and without an outage, and the crash rates are
+compared with a Mantel--Haenszel rate ratio [6], $RR_{\text{night}}$. We compute the same ratio
+for daytime crashes. A dead lamp cannot matter in daylight, so $RR_{\text{day}}$ picks up
+everything else that changes while a complaint is open, such as road works, traffic or
+reporting habits. The number we report is
 \[
   \text{effect} = RR_{\text{night}} \,/\, RR_{\text{day}} .
 \]
 Confidence intervals come from a bootstrap that resamples neighbourhoods (H3 resolution-8
-cells, about 1,030 clusters), so that nearby cells are not treated as independent. The checks
-on this estimate are described in Section~\ref{sec:checks}.
+cells, about 1,030 clusters), so that nearby cells are not treated as independent.
+Section~\ref{sec:checks} describes the checks on this estimate.
 
-\paragraph{Priority score.} For each cell, the score is the number of nighttime pedestrian
-crashes in its footprint during the training period (2020--2024), shrunk toward the borough
-average with a gamma--Poisson model, because most footprints have zero or one crash. It is
-evaluated on the 57,343 complaints filed from 2025 onward: what share of the nighttime
-pedestrian crashes that happen near a complaint within 7 nights of its report are reached if
-the top $k\%$ of complaints are repaired first, ranked by score versus by arrival within each
-week.
+\paragraph{Priority score.} For each cell, the score counts the nighttime pedestrian crashes in
+its footprint during the training period (2020 to 2024), shrunk toward the borough average with
+a gamma--Poisson model, since most footprints have zero or one crash. We evaluate it on the
+57,343 complaints filed from 2025 onward. The question is what share of the nighttime pedestrian
+crashes that happen near a complaint within 7 nights of its report would be reached if the top
+$k\%$ of complaints were repaired first, ranking by score compared with ranking by arrival
+within each week.
 
-\paragraph{Classifier.} Spark MLlib logistic regression and gradient-boosted trees predict
-whether a nighttime pedestrian crash will occur in a complaint's footprint within 7 nights of
-the report. Features are the footprint's day and night crash counts and complaint count over
-the previous year, night length, hour, month and weekday of the report, complaint type, borough
-and address type. Models are trained on 2021--2024 (121,618 complaints) and tested on 2025
-onward, and compared with the priority score and with last year's crash count alone.
+\paragraph{Classifier.} We use Spark MLlib logistic regression and gradient-boosted trees to
+predict whether a nighttime pedestrian crash will happen in a complaint's footprint within 7
+nights of the report. The features are the footprint's day and night crash counts and complaint
+count over the previous year, the night length, the hour, month and weekday of the report, the
+complaint type, the borough and the address type. The models are trained on 2021 to 2024
+(121,618 complaints), tested on 2025 onward, and compared with the priority score and with last
+year's crash count alone.
 
 \subsection{Results}
 \label{sec:results}
 
-All numbers come from the full run on the Docker cluster (Section~\ref{sec:code-run}), on data
-extracted on 2026-11-17, covering 1~January 2020 to 13~November 2026. The Dataproc run reproduces
-them; only the gradient-boosted trees vary slightly.
+All numbers below come from the full run on the Docker cluster (Section~\ref{sec:code-run}),
+using data extracted on 2026-11-17 that covers 1~January 2020 to 13~November 2026. The Dataproc
+run reproduces them, apart from small differences in the gradient-boosted trees.
 
 \subsubsection*{Darkness and pedestrian crashes}
 
-The first question compares night with day once day length is accounted for, so it needs
-crashes per hour rather than raw counts. Query 2 of \texttt{hive/queries.sql}, run against the
-Hive tables with \texttt{scripts/run\_hive\_queries.py}, divides pedestrian crashes by the hours
-of daylight and of darkness in each calendar month (the \texttt{period} of every crash and the
-\texttt{hours} of every period come from the sun table):
+Our first question compares night with day once day length is taken into account, so we need
+crashes per hour rather than raw counts. The second of our example Hive queries, run against the
+Hive tables, divides pedestrian crashes by the hours of daylight and of darkness in each
+calendar month. Whether a crash happened by day or by night, and how long each day and night
+lasted, both come from the sun table.
 {\small
 \begin{verbatim}
 SELECT c.mon, c.period, c.crashes, p.hours,
@@ -694,13 +728,14 @@ JOIN (SELECT month(`date`) AS mon, period, sum(hours) AS hours
 ORDER BY c.mon, c.period;
 \end{verbatim}
 }
-\noindent Table~\ref{tab:hive} shows its output. Per hour, there are fewer pedestrian crashes
-at night than by day in every month: 720 per 1,000 hours of darkness against 1,077 per 1,000
-hours of daylight over the whole period, a ratio of 0.67. The ratio is lowest in May and June
-(0.48 and 0.51), when the night is short and starts after the evening rush, and highest from
-November to January (0.73--0.86), when the evening rush is dark. Night as a whole is therefore
-not riskier per hour, because most of it falls in hours when few people are out; darkness at
-the same clock hour is, as the next comparison shows.
+\noindent Table~\ref{tab:hive} shows the output. Per hour, there are fewer pedestrian crashes
+at night than during the day in every month. Over the whole period there are 720 per 1,000
+hours of darkness against 1,077 per 1,000 hours of daylight, a ratio of 0.67. The ratio is
+lowest in May and June (0.48 and 0.51), when nights are short and start after the evening rush,
+and highest from November to January (0.73 to 0.86), when the evening rush happens in the dark.
+So night as a whole is not more dangerous per hour, because most of it falls at times when few
+people are out. Darkness at the same time of day is a different matter, as the next comparison
+shows.
 
 \begin{table}[h]
 \centering
@@ -731,14 +766,13 @@ tables of the full Docker run, rounded.}
 \label{tab:hive}
 \end{table}
 
-Figure~\ref{fig:heatmap} compares the same clock hours across the year, with sunrise and
-sunset overlaid.
+Figure~\ref{fig:heatmap} compares the same clock hours across the year, with sunrise and sunset
+drawn on top.
 \begin{enumerate}
-  \item Between 17:00 and 19:00 there are 524 pedestrian crashes per 100 days in
-        November--January, when those hours are dark, against 270 in May--July, when they are
-        light.
-  \item At midday (12:00--14:00) the seasonal change is far smaller: 239 against 210. The
-        evening jump therefore tracks darkness, not simply winter.
+  \item Between 17:00 and 19:00 there are 524 pedestrian crashes per 100 days in November to
+        January, when those hours are dark, against 270 in May to July, when they are light.
+  \item At midday (12:00 to 14:00) the seasonal change is much smaller, 239 against 210. The
+        evening jump therefore follows darkness, not just winter.
 \end{enumerate}
 
 \begin{figure}[h]
@@ -750,11 +784,11 @@ sunset overlaid.
 
 \subsubsection*{Does an open complaint raise nighttime risk?}
 
-No measurable effect. The main estimate is 0.95 (0.87--1.04), and every variant in
-Figure~\ref{fig:forest} sits at 1.0 within its interval; Section~\ref{sec:checks} gives the
-full sensitivity table, the placebo complaints and the event study. The planted-effect checks
-show that the pipeline \emph{would} detect an effect of 1.5, both in a synthetic city and when
-one is added to the real data, so the null result is not a pipeline failure.
+We find no measurable effect. The main estimate is 0.95 (0.87 to 1.04), and every variant in
+Figure~\ref{fig:forest} sits at 1.0 within its interval. Section~\ref{sec:checks} has the full
+sensitivity table, the placebo complaints and the event study. The planted-effect checks show
+that the pipeline \emph{would} detect an effect of 1.5, both in a synthetic city and when we add
+one to the real data, so the null result is not caused by a broken pipeline.
 
 \begin{figure}[h]
 \centering
@@ -763,9 +797,10 @@ one is added to the real data, so the null result is not a pipeline failure.
 \label{fig:forest}
 \end{figure}
 
-\paragraph{Interpretation.} This is a statement about \emph{open complaints}, not about dark
-lamps. Reports lag the real failure, and unreported dark nights count as ``no outage'', both
-of which pull the estimate toward 1.0. A small true effect of a dark lamp cannot be excluded.
+\paragraph{Interpretation.} Strictly speaking, this result is about \emph{open complaints}, not
+about dark lamps. Reports come after the lamp actually fails, and dark nights that nobody
+reports count as ``no outage''. Both of these pull the estimate toward 1.0, so we cannot rule
+out a small real effect of a dark lamp.
 
 \subsubsection*{Ranking complaints}
 
@@ -796,11 +831,11 @@ Complaints handled first & Crashes covered, by score & By arrival order \\
 \label{fig:capture}
 \end{figure}
 
-Given the previous result, the gain does not come from the outage itself: the score sends
-crews first to places where pedestrians are hit at night anyway, which is where a working
-lamp is most valuable if lighting matters at all. An interactive Folium map
-(\texttt{reports/map.html}, Figure~\ref{fig:map}) shows where outages and nighttime pedestrian
-risk overlap, and the 400 open complaints with the highest score.
+Given the previous result, the gain does not come from the outage itself. The score sends crews
+first to places where pedestrians are hit at night anyway, which is exactly where a working lamp
+would matter most if lighting matters at all. An interactive Folium map (the map.html file in
+the reports folder, Figure~\ref{fig:map}) shows where outages and nighttime pedestrian risk
+overlap, along with the 400 open complaints with the highest scores.
 
 \begin{figure}[h]
 \centering
@@ -815,9 +850,9 @@ Lower Manhattan (right). Layers for baseline risk and outage nights can be switc
 
 \subsubsection*{Conclusion}
 
-Darkness raises pedestrian risk, but an open streetlight complaint, as recorded by 311, does
-not measurably add to it. Collision history still gives a much better repair order than
-arrival, and a simple shrunken score performs almost as well as a trained classifier.
+Darkness clearly raises the risk to pedestrians, but an open streetlight complaint, as recorded
+by 311, does not measurably add to it. Even so, collision history gives a much better repair
+order than arrival, and a simple shrunken score does almost as well as a trained classifier.
 
 % ---------------------------------------------------------------------------------------
 \section*{References}
