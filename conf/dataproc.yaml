@@ -1,6 +1,5 @@
-# NYU Dataproc. Set data_root to your own HDFS home before running.
+# NYU Dataproc. scripts/dataproc_submit.sh replaces CHANGE_ME_NETID with your cluster login.
 # Values under `analysis` and `nyc` must stay identical to local.yaml so results are comparable.
-env: dataproc
 data_root: "hdfs:///user/CHANGE_ME_NETID/lightsout"
 
 spark:
@@ -11,7 +10,7 @@ spark:
   database: lightsout_CHANGE_ME_NETID
 
 analysis:
-  start_date: "2020-01-01"
+  start_date: "2020-03-31"
   h3_resolution: 10
   ring: 1
   cap_days: 90

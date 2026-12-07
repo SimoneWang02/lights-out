@@ -34,17 +34,15 @@ from . import geo, sun
 from .config import Config
 from .spark import read_table, write_table
 
-# geo name -> (cell column, ring size); "main" ring size is filled from config
-GEOS = {"r10k1": ("cell", None), "r10k0": ("cell", 0), "r9k0": ("cell_coarse", 0)}
 SPECS = ("A", "A30", "B")
 
 
 def analysis_bounds(cfg: Config, collisions: DataFrame, complaints: DataFrame) -> tuple[dt.date, dt.date]:
-    """Start date from config; end date = the last date both datasets cover."""
+    """Start date from config; end date = the last night both datasets cover until the next morning."""
     start = dt.date.fromisoformat(cfg.analysis["start_date"])
     last_crash = collisions.agg(F.max("crash_date")).first()[0]
     last_complaint = complaints.agg(F.max(F.to_date("created_ts"))).first()[0]
-    return start, min(last_crash, last_complaint)
+    return start, min(last_crash, last_complaint) - dt.timedelta(days=1)
 
 
 def build_keys(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> None:
@@ -54,7 +52,8 @@ def build_keys(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> None:
     start, end = analysis_bounds(cfg, col, cmp_)
     print(f"analysis period: {start} to {end}")
 
-    sun_df = sun.sun_table(spark, start - dt.timedelta(days=1), end + dt.timedelta(days=1), cfg.nyc)
+    first_complaint = start - dt.timedelta(days=a["cap_days"])
+    sun_df = sun.sun_table(spark, first_complaint - dt.timedelta(days=1), end + dt.timedelta(days=1), cfg.nyc)
     write_table(cfg, sun_df.coalesce(1), "gold", "sun")
     sun_df = read_table(cfg, spark, "gold", "sun")
     periods = sun.period_table(sun_df).filter(F.col("date").between(F.lit(start), F.lit(end)))
@@ -63,10 +62,14 @@ def build_keys(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> None:
     res = {"cell": a["h3_resolution"], "cell_coarse": a["h3_resolution"] - 1}
 
     crashes = col.filter(
-        F.col("coord_ok") & F.col("crash_ts").isNotNull() & F.col("crash_date").between(F.lit(start), F.lit(end))
+        F.col("coord_ok")
+        & F.col("crash_ts").isNotNull()
+        # 00:00 is mostly a placeholder for an unknown time: about 50 times as many crashes as any other minute
+        & (F.date_format("crash_ts", "HH:mm") != "00:00")
+        & F.col("crash_date").between(F.lit(start), F.lit(end + dt.timedelta(days=1)))
     )
     crashes = sun.label_period(crashes, sun_df, "crash_ts", a["twilight_buffer_min"])
-    crashes = geo.add_cells(crashes, res, h3_mode).filter(F.col("period_date") >= F.lit(start))
+    crashes = geo.add_cells(crashes, res, h3_mode).filter(F.col("period_date").between(F.lit(start), F.lit(end)))
     crashes = crashes.select(
         "collision_id", "crash_ts", "crash_date", "period", "period_date", "twilight",
         "cell", "cell_coarse", "borough", "lat", "lon", "is_ped", "ped_injured", "ped_killed",
@@ -77,7 +80,7 @@ def build_keys(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> None:
     complaints = cmp_.filter(
         F.col("coord_ok")
         & F.col("kind").isin("dark", "placebo")
-        & F.to_date("created_ts").between(F.lit(start), F.lit(end))
+        & F.to_date("created_ts").between(F.lit(first_complaint), F.lit(end))
     )
     complaints = geo.add_cells(complaints, res, h3_mode)
     write_table(cfg, complaints, "gold", "complaints")
@@ -114,7 +117,8 @@ def explode_periods(win: DataFrame, periods: DataFrame) -> DataFrame:
 
 
 def geo_defs(cfg: Config) -> dict[str, tuple[str, int]]:
-    return {g: (c, cfg.analysis["ring"] if k is None else k) for g, (c, k) in GEOS.items()}
+    """geo name -> (cell column, ring size)."""
+    return {"r10k1": ("cell", cfg.analysis["ring"]), "r10k0": ("cell", 0), "r9k0": ("cell_coarse", 0)}
 
 
 def build_exposure(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> None:

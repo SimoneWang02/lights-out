@@ -1,7 +1,7 @@
 """Stage 2: raw CSV -> typed, de-duplicated silver tables, plus a data-quality table.
 
 Rows with unusable coordinates are kept and flagged (``coord_ok``) rather than dropped, so
-the quality table can report them and a later street-name geocoding step can recover them.
+the quality table can count them.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from .config import Config
+from .spark import read_table, write_table
 
 COMPLAINT_TYPE = "Street Light Condition"
 
@@ -26,6 +27,8 @@ DARK = [
     "Fixture/Luminaire Missing",
     "Flood Light Lamp Out",
     "Flood Light Lamp Cycling",
+    "Flood Light Lamp Missing",
+    "Flood Light Lamp Dim",
 ]
 # Something is wrong with the pole, but the lamp still lights the street at night.
 # These complaints should show no nighttime effect and serve as a negative control.
@@ -202,18 +205,16 @@ def quality_complaints(clean: DataFrame) -> list[tuple[str, str, int]]:
 
 
 def run(cfg: Config, spark: SparkSession) -> DataFrame:
-    from .spark import write_table
-
     # Both sources have quoted fields with line breaks (the collisions `location` column, 311
     # free text), so both need multiline parsing. Files are one per year, so reading still
     # parallelises across files.
     raw_col = _read_csv(spark, cfg.path("raw", "collisions"), multiline=True)
     write_table(cfg, clean_collisions(cfg, raw_col), "silver", "collisions")
-    col = spark.read.parquet(cfg.path("silver", "collisions"))
+    col = read_table(cfg, spark, "silver", "collisions")
 
     raw_cmp = _read_csv(spark, cfg.path("raw", "complaints"), multiline=True)
     write_table(cfg, clean_complaints(cfg, raw_cmp), "silver", "complaints")
-    cmp_ = spark.read.parquet(cfg.path("silver", "complaints"))
+    cmp_ = read_table(cfg, spark, "silver", "complaints")
 
     rows = quality_collisions(cfg, raw_col, col) + quality_complaints(cmp_)
     q = spark.createDataFrame(rows, "dataset string, metric string, value long").coalesce(1)

@@ -77,7 +77,10 @@ def strata(crashes: DataFrame, exposure: DataFrame, periods: DataFrame, cell_col
     (spec, geo, kind). Only strata with at least one crash are returned: the others add
     nothing to a Mantel-Haenszel estimate.
     """
-    ym = lambda c: F.date_format(c, "yyyy-MM")  # noqa: E731
+
+    def ym(c):
+        return F.date_format(c, "yyyy-MM")
+
     e = exposure.select("cell", "date", "period").withColumn("exposed", F.lit(1))
 
     counts = (
@@ -133,7 +136,7 @@ def estimate(s: pd.DataFrame, n_boot: int = 2000, seed: int = 7, cluster_res: in
     out = {
         "rr_night": rr_n,
         "rr_day": rr_d,
-        "ratio": rr_n / rr_d if rr_d and rr_d > 0 else float("nan"),
+        "ratio": _rr(rr_n, rr_d),
         "night_crashes_outage": int(g[("a", "night")].sum()),
         "night_crashes_no_outage": int(g[("b", "night")].sum()),
         "day_crashes_outage": int(g[("a", "day")].sum()),
@@ -155,11 +158,7 @@ def estimate(s: pd.DataFrame, n_boot: int = 2000, seed: int = 7, cluster_res: in
     return out
 
 
-def run_one(cfg: Config, spark: SparkSession, run: Run, crashes=None, exposure=None, periods=None) -> dict:
-    crashes = crashes if crashes is not None else read_table(cfg, spark, "gold", "crashes")
-    exposure = exposure if exposure is not None else read_table(cfg, spark, "gold", "exposure")
-    periods = periods if periods is not None else read_table(cfg, spark, "gold", "periods")
-
+def run_one(cfg: Config, run: Run, crashes: DataFrame, exposure: DataFrame, periods: DataFrame) -> dict:
     c = crashes.filter(F.expr(OUTCOMES[run.outcome]))
     if run.drop_twilight:
         c = c.filter(~F.col("twilight"))
@@ -179,7 +178,7 @@ def run_grid(cfg: Config, spark: SparkSession, grid=GRID) -> pd.DataFrame:
     periods = read_table(cfg, spark, "gold", "periods").cache()
     rows = []
     for run in grid:
-        r = run_one(cfg, spark, run, crashes, exposure, periods)
+        r = run_one(cfg, run, crashes, exposure, periods)
         print(
             f"{run.label:<45} night {r['rr_night']:.3f}  day {r['rr_day']:.3f}  "
             f"ratio {r['ratio']:.3f} [{r['ratio_lo']:.3f}, {r['ratio_hi']:.3f}]  "

@@ -1,31 +1,33 @@
 feature,importance
-night_all_365,0.3294811752811845
-day_all_365,0.22652075419382126
-night_hours,0.08301144861229325
-complaints_365,0.06842062593247686
-hour,0.06795354122011547
-month_sin,0.04672671247688154
-month_cos,0.028326631619926376
-descriptor_vec_Lamppost Knocked Down,0.02565284767423695
-night_ped_365,0.022610401630490815
-day_ped_365,0.021031108388123106
-borough_vec_STATEN ISLAND,0.015948647204613645
-address_type_vec_PLACENAME,0.007180624709398332
-borough_vec_MANHATTAN,0.006635042842118277
-address_type_vec_ADDRESS,0.005541824722251711
-borough_vec_BRONX,0.004396954203799048
-address_type_vec_INTERSECTION,0.004346538228114731
-descriptor_vec_Street Light Out,0.004128485402765316
-descriptor_vec_Flood Light Lamp Out,0.0037865499488963185
-descriptor_vec_Street Light Lamp Missing,0.0035914275439350163
-is_weekend,0.0035082058419018177
-borough_vec_QUEENS,0.003442863958436497
-descriptor_vec_Street Light Cycling,0.003165673975576716
-address_type_vec_BLOCKFACE,0.0031599062897123427
-descriptor_vec_Fixture/Luminaire Missing,0.0030965670841294262
-descriptor_vec_Lamppost Missing,0.0022859321352722336
-descriptor_vec_Street Light Lamp Dim,0.0018609104384276895
-borough_vec_BROOKLYN,0.0017682262237461938
-descriptor_vec_Multiple Street Lights Out,0.0015721602272604337
-borough_vec_UNSPECIFIED,0.0008482119900943293
-descriptor_vec_Flood Light Lamp Cycling,0.0
+night_all_365,0.3275804217361024
+day_all_365,0.22139012807790168
+night_hours,0.1115908275500523
+complaints_365,0.08106120567269509
+hour,0.050677079627750005
+month_sin,0.04516707745962679
+month_cos,0.02710477813799873
+borough_vec_STATEN ISLAND,0.023967757185786465
+day_ped_365,0.018521457796821378
+night_ped_365,0.014429819530708194
+address_type_vec_PLACENAME,0.011111531006985486
+is_weekend,0.007454601889263173
+borough_vec_MANHATTAN,0.007007923244682748
+borough_vec_QUEENS,0.006823181752533022
+borough_vec_BRONX,0.005117320680372225
+descriptor_vec_Street Light Lamp Missing,0.004585187764954951
+descriptor_vec_Lamppost Knocked Down,0.004382552392290119
+borough_vec_BROOKLYN,0.004375754621105848
+address_type_vec_INTERSECTION,0.004006640276537345
+descriptor_vec_Street Light Cycling,0.0036514984189156986
+address_type_vec_ADDRESS,0.003146425405855236
+descriptor_vec_Flood Light Lamp Out,0.0031227418017975004
+address_type_vec_BLOCKFACE,0.0028219916352171283
+descriptor_vec_Lamppost Missing,0.002614587790616898
+descriptor_vec_Fixture/Luminaire Missing,0.00207830495449786
+descriptor_vec_Street Light Out,0.0020614551985832373
+descriptor_vec_Multiple Street Lights Out,0.001394371216503857
+descriptor_vec_Street Light Lamp Dim,0.0012577413387052257
+descriptor_vec_Flood Light Lamp Cycling,0.0008088451938966914
+borough_vec_UNSPECIFIED,0.00043320625669589577
+descriptor_vec_Flood Light Lamp Missing,0.0002535843845467886
+descriptor_vec_Flood Light Lamp Dim,0.0

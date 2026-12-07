@@ -51,3 +51,15 @@ def test_label_period(spark):
     assert got["2023-06-21 17:30:00"][0] == "day"
     assert got["2023-06-21 20:35:00"] == ("night", "2023-06-21", True)
     assert got["2023-03-12 03:30:00"] == ("night", "2023-03-11", False)
+
+
+def test_first_night_starts_after_the_report(spark):
+    s = sun.sun_table(spark, D(2023, 1, 1), D(2023, 12, 31), NYC)
+    stamps = ["2023-06-21 12:00:00", "2023-06-21 23:30:00", "2023-06-22 01:30:00"]
+    df = spark.createDataFrame([(x,) for x in stamps], "ts string").withColumn("ts", F.to_timestamp("ts"))
+    got = {str(r["ts"]): str(r["night0"]) for r in sun.first_night(df, s, "ts").collect()}
+    assert got == {
+        "2023-06-21 12:00:00": "2023-06-21",  # daytime report: that evening's night
+        "2023-06-21 23:30:00": "2023-06-22",  # during a night: the next one, not the one in progress
+        "2023-06-22 01:30:00": "2023-06-22",
+    }

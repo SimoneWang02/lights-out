@@ -23,19 +23,18 @@ from pyspark.sql import functions as F
 
 from . import geo, sun
 from .config import Config
-from .exposure import geo_defs
 from .spark import read_table
 
 
 def index_events(complaints: DataFrame, sun_df: DataFrame, quiet_days: int) -> DataFrame:
     """One row per index complaint with ``night0``: the date of its first night."""
-    c = complaints.filter(F.col("descriptor") != "Lamppost Knocked Down")
-    c = sun.label_period(c, sun_df, "created_ts").withColumnRenamed("period_date", "night0")
+    c = sun.label_period(complaints, sun_df, "created_ts").withColumnRenamed("period_date", "night0")
     w = Window.partitionBy("kind", "cell").orderBy("created_ts")
     gap = F.datediff("created_ts", F.lag("created_ts").over(w))
     return (
         c.withColumn("_gap", gap)
         .filter(F.col("_gap").isNull() | (F.col("_gap") > quiet_days))
+        .filter(F.col("descriptor") != "Lamppost Knocked Down")
         .select("unique_key", "kind", "cell", "night0")
     )
 
@@ -49,7 +48,7 @@ def run(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> pd.DataFrame:
     lo, hi = periods.agg(F.min("date"), F.max("date")).first()
 
     ev = index_events(complaints, sun_df, quiet_days=2 * w).cache()
-    ring = geo.ring_table(ev, "cell", geo_defs(cfg)["r10k1"][1], h3_mode)
+    ring = geo.ring_table(ev, "cell", cfg.analysis["ring"], h3_mode)
     foot = ev.join(ring, "cell").select("unique_key", "kind", "night0", "footprint_cell")
 
     cr = crashes.groupBy(F.col("cell").alias("footprint_cell"), "period", "period_date").agg(

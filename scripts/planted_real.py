@@ -4,8 +4,7 @@ Duplicates a random half of the night pedestrian crashes that fall in outage cel
 (main definition: closed-date window, 7-cell footprint, dark complaints), which multiplies
 the night outage crash count by about 1.5, then reruns the main estimate. The night rate
 ratio is linear in that count and the day ratio is untouched, so the expected result is
-the real estimate times the realised multiplier (the duplicated share is
-random, about 1.5). Writes <reports>/tables/02_planted_real.csv.
+the real estimate times the realised multiplier. Writes <reports>/tables/02_planted_real.csv.
 
     uv run python scripts/planted_real.py --conf conf/local.yaml
 """
@@ -29,13 +28,13 @@ if __name__ == "__main__":
         .select("cell", F.col("date").alias("period_date"))
     )
     exposed = crashes.filter("is_ped and period = 'night'").join(outage, ["cell", "period_date"], "left_semi")
-    # shortcut: F.rand(seed) depends on the partition layout, so the drawn half (and the last digit) can vary by cluster
+    # F.rand(seed) depends on how the data is partitioned, so the duplicated half can differ slightly between machines
     extra = exposed.filter(F.rand(seed=3) < 0.5).withColumn("collision_id", F.concat(F.lit("dup_"), "collision_id"))
     planted = crashes.unionByName(extra)
 
     rows = []
     for label, c in (("Real data", crashes), ("Half of outage night crashes duplicated", planted)):
-        r = effect.run_one(cfg, spark, main, c, exposure, periods)
+        r = effect.run_one(cfg, main, c, exposure, periods)
         rows.append({"label": label, "ratio": r["ratio"], "ratio_lo": r["ratio_lo"], "ratio_hi": r["ratio_hi"],
                      "night_crashes_outage": r["night_crashes_outage"]})
     out = pd.DataFrame(rows)

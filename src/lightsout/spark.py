@@ -80,7 +80,8 @@ def get_spark(cfg: Config, app: str = "lightsout") -> SparkSession:
         b = b.config("spark.sql.warehouse.dir", cfg.path("warehouse"))
         b = b.config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
         b = b.config("spark.executor.extraJavaOptions", "-Duser.timezone=UTC")
-        if master.startswith("local"):  # keep the UI on a cluster: it shows tasks per executor
+        # local runs don't need the Spark UI; on a cluster it shows tasks per executor
+        if master.startswith("local"):
             b = b.config("spark.ui.enabled", "false")
     if s.get("hive"):
         b = b.enableHiveSupport()

@@ -87,6 +87,13 @@ def label_period(df: DataFrame, sun_df: DataFrame, ts_col: str, buffer_min: int 
     )
 
 
+def first_night(df: DataFrame, sun_df: DataFrame, ts_col: str) -> DataFrame:
+    """Add ``night0``: the date of the first night that starts after ``ts_col``."""
+    p = label_period(df, sun_df, ts_col)
+    night0 = F.when(F.col("period") == "night", F.date_add("period_date", 1)).otherwise(F.col("period_date"))
+    return p.withColumn("night0", night0).drop("period", "period_date", "twilight")
+
+
 def period_table(sun_df: DataFrame) -> DataFrame:
     """Long form: one row per (date, period) with its start, end and length in hours."""
     day = sun_df.select(

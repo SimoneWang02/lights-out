@@ -2,7 +2,6 @@
 # report folders so a sample run never overwrites the committed results, and Hive switched on
 # (Spark's embedded Derby metastore: metastore_db/ and derby.log in the repo root, gitignored).
 # Values under `analysis` and `nyc` must stay identical to local.yaml.
-env: docker
 data_root: data/docker
 reports_dir: data/docker/reports
 
@@ -15,7 +14,7 @@ spark:
   database: lightsout
 
 analysis:
-  start_date: "2020-01-01"     # first date covered by the 311 dataset
+  start_date: "2020-03-31"     # cap_days after the 311 data begins; see local.yaml
   h3_resolution: 10            # hexagon edge about 66 m
   ring: 1                      # complaint footprint = its cell plus this many rings of neighbours
   cap_days: 90                 # spec A: longest outage window trusted from closed_date

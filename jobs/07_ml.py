@@ -6,7 +6,8 @@ from lightsout.spark import get_spark, read_table, write_pandas, write_table
 if __name__ == "__main__":
     cfg, args = job_args(
         __doc__,
-        lambda p: p.add_argument("--h3-mode", choices=["udf", "driver"], default="udf"),
+        lambda p: p.add_argument("--h3-mode", choices=["udf", "driver"], default="udf",
+                                 help="'driver' needs h3 only on the driver (cluster fallback)"),
     )
     spark = get_spark(cfg, "lightsout-ml")
     write_table(cfg, ml.build_dataset(cfg, spark, args.h3_mode), "gold", "ml_dataset")

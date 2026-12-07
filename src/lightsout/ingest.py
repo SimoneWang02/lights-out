@@ -50,7 +50,6 @@ def _stream(url: str, dest: Path, params: dict | None = None, retries: int = 4) 
                 raise
             print(f"  retry {attempt}/{retries - 1} after error: {e}", flush=True)
             time.sleep(5 * attempt)
-    return 0
 
 
 def _yearly(url: str, dest_dir: Path, stem: str, date_col: str, order: str, first_year: int,

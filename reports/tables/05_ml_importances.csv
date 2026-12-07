@@ -1,31 +1,33 @@
 feature,importance
-day_all_365,0.17674274001362064
-night_hours,0.12130837887802799
-night_all_365,0.1182309378532724
-complaints_365,0.10493188457354645
-hour,0.09352534794954101
-night_ped_365,0.08139028038416443
-month_sin,0.06504040725157241
-day_ped_365,0.05170694399138606
-month_cos,0.033675246867663475
-borough_vec_MANHATTAN,0.01869760282023001
-borough_vec_QUEENS,0.016201775246511736
-borough_vec_BROOKLYN,0.01319444907192598
-is_weekend,0.01310389304258333
-address_type_vec_ADDRESS,0.012882857366288216
-borough_vec_BRONX,0.01116478700250109
-descriptor_vec_Lamppost Knocked Down,0.008125106346093973
-borough_vec_STATEN ISLAND,0.006407875900291382
-descriptor_vec_Street Light Out,0.005965441755848651
-descriptor_vec_Street Light Lamp Missing,0.0058461405335444114
-descriptor_vec_Multiple Street Lights Out,0.00573956719169933
-descriptor_vec_Street Light Cycling,0.00546892257046781
-address_type_vec_BLOCKFACE,0.005028493056867931
-descriptor_vec_Lamppost Missing,0.004876159303031035
-descriptor_vec_Street Light Lamp Dim,0.004629744469149679
-address_type_vec_INTERSECTION,0.00459101805345946
-descriptor_vec_Flood Light Lamp Out,0.004175030601224731
-address_type_vec_PLACENAME,0.003528391637606406
-descriptor_vec_Fixture/Luminaire Missing,0.0020760224964404706
-descriptor_vec_Flood Light Lamp Cycling,0.0009608911189877815
-borough_vec_UNSPECIFIED,0.0007836626524518469
+day_all_365,0.1906917445992841
+night_hours,0.13875342728061216
+night_all_365,0.13257361310355883
+hour,0.09114711938754058
+complaints_365,0.09032023106104904
+day_ped_365,0.06262235652751508
+month_sin,0.06137488326722142
+night_ped_365,0.053356416308065126
+month_cos,0.03278716913128412
+borough_vec_MANHATTAN,0.018066788565822015
+borough_vec_BROOKLYN,0.015141504213577227
+address_type_vec_ADDRESS,0.013410304694820895
+borough_vec_QUEENS,0.01280926290556861
+is_weekend,0.010256738275033117
+borough_vec_BRONX,0.00896443889522215
+descriptor_vec_Street Light Lamp Missing,0.008818470793678018
+descriptor_vec_Street Light Cycling,0.008413813734177529
+borough_vec_STATEN ISLAND,0.007651441261089406
+descriptor_vec_Lamppost Missing,0.007197459831154131
+descriptor_vec_Street Light Out,0.007185606203290885
+address_type_vec_INTERSECTION,0.005986726545069859
+descriptor_vec_Street Light Lamp Dim,0.00494284351828828
+address_type_vec_BLOCKFACE,0.0039484808528319855
+descriptor_vec_Lamppost Knocked Down,0.0033945096234333965
+descriptor_vec_Multiple Street Lights Out,0.0029828812626849126
+descriptor_vec_Flood Light Lamp Out,0.0021141962174848067
+address_type_vec_PLACENAME,0.0019290476200541872
+descriptor_vec_Fixture/Luminaire Missing,0.001705701567622575
+borough_vec_UNSPECIFIED,0.0010864593356063993
+descriptor_vec_Flood Light Lamp Cycling,0.00036636341735911404
+descriptor_vec_Flood Light Lamp Dim,0.0
+descriptor_vec_Flood Light Lamp Missing,0.0

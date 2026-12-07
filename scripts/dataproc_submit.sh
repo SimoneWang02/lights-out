@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 [ $# -ge 1 ] || usage
 user="$1"; shift
 [[ "$user" =~ ^[a-z][a-z0-9_]*$ ]] || { echo "not a cluster user name: $user" >&2; exit 1; }

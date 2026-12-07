@@ -9,7 +9,7 @@ Label    1 if at least one nighttime pedestrian crash in the footprint in the la
 Features everything is measured strictly before the report date:
            trailing-365-day crash counts in the footprint (night/day x pedestrian/all)
            trailing-365-day count of other dark complaints in the same cell
-           night length on the report date, month (as sine/cosine), day of week, hour
+           night length on the report date, month (as sine/cosine), weekend flag, hour
            borough, complaint descriptor, address type
 Split    by time: train up to ``train_end``, test after it
 Models   logistic regression and gradient-boosted trees, both weighted for class imbalance
@@ -34,7 +34,6 @@ from pyspark.sql import functions as F
 
 from . import geo, sun
 from .config import Config
-from .exposure import geo_defs
 from .spark import read_table
 
 NUMERIC = [
@@ -49,21 +48,24 @@ def build_dataset(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> Dat
     n = a["label_nights"]
     start = dt.date.fromisoformat(a["start_date"])
     first = start + dt.timedelta(days=366)
+    train_end = dt.date.fromisoformat(a["train_end"])
     sun_df = read_table(cfg, spark, "gold", "sun")
     data_end = read_table(cfg, spark, "gold", "periods").agg(F.max("date")).first()[0]
     crashes = read_table(cfg, spark, "gold", "crashes")
     all_dark = read_table(cfg, spark, "gold", "complaints").filter("kind = 'dark'")
 
-    c = sun.label_period(all_dark, sun_df, "created_ts").withColumnRenamed("period_date", "night0")
+    c = sun.first_night(all_dark, sun_df, "created_ts")
     c = c.withColumn("created_date", F.to_date("created_ts")).filter(
-        (F.col("created_date") >= F.lit(first)) & (F.date_add("night0", n - 1) <= F.lit(data_end))
+        (F.col("created_date") >= F.lit(first))
+        & (F.date_add("night0", n - 1) <= F.lit(data_end))
+        & ((F.col("created_date") > F.lit(train_end)) | (F.date_add("night0", n - 1) <= F.lit(train_end)))
     )
     c = c.select(
         "unique_key", "cell", "created_ts", "created_date", "night0",
         "borough", "descriptor", "address_type",
     )
 
-    ring = geo.ring_table(c, "cell", geo_defs(cfg)["r10k1"][1], h3_mode)
+    ring = geo.ring_table(c, "cell", cfg.analysis["ring"], h3_mode)
     foot = c.select("unique_key", "cell", "created_date", "night0").join(ring, "cell")
 
     daily = crashes.groupBy(F.col("cell").alias("footprint_cell"), "period", "period_date").agg(
@@ -77,7 +79,10 @@ def build_dataset(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> Dat
         F.col("night0"), F.date_add("night0", n - 1)
     )
     night, day = F.col("period") == "night", F.col("period") == "day"
-    s = lambda cond, col: F.sum(F.when(cond, F.col(col)).otherwise(0))  # noqa: E731
+
+    def s(cond, col):
+        return F.sum(F.when(cond, F.col(col)).otherwise(0))
+
     agg = j.filter(hist | future).groupBy("unique_key").agg(
         s(hist & night, "n_ped").alias("night_ped_365"),
         s(hist & day, "n_ped").alias("day_ped_365"),

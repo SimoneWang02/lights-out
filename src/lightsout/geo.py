@@ -62,15 +62,3 @@ def ring_table(cells: DataFrame, cell_col: str, k: int, mode: str = "udf") -> Da
     pdf["footprint_cell"] = pdf["cell"].map(lambda x: list(h3.grid_disk(x, k)))
     return cells.sparkSession.createDataFrame(pdf.explode("footprint_cell"))
 
-
-def parent(cell: str, res: int) -> str:
-    return h3.cell_to_parent(cell, res)
-
-
-def cell_center(cell: str) -> tuple[float, float]:
-    return h3.cell_to_latlng(cell)
-
-
-def cell_boundary(cell: str) -> list[tuple[float, float]]:
-    """Hexagon outline as (lat, lon) pairs."""
-    return list(h3.cell_to_boundary(cell))

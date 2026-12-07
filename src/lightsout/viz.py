@@ -11,13 +11,13 @@ from pathlib import Path
 
 import h3
 import matplotlib
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
 
 SURFACE = "#fcfcfb"
 INK = "#0b0b0b"
@@ -27,7 +27,6 @@ GRID = "#e1e0d9"
 AXIS = "#c3c2b7"
 BLUE = "#2a78d6"
 ORANGE = "#eb6834"
-VIOLET = "#6250d6"
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 ORANGE_RAMP = ["#fbd9cb", "#f6b79d", "#f1936f", "#eb6834", "#c4501f", "#9a3d16", "#6f2b0e"]
 VIOLET_RAMP = ["#dcd8f7", "#bcb4ef", "#9a8fe6", "#7667dc", "#5443c2", "#40329a", "#2d2370"]
@@ -243,7 +242,8 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
     expected = score * outage_nights / 365 (crashes per year expected to fall on outage nights)."""
     import folium
 
-    m = folium.Map(location=[40.73, -73.94], zoom_start=11, tiles="Esri.WorldStreetMap", prefer_canvas=True)  # OSM's tile servers block pages opened from disk (no Referer)
+    # OSM's tile servers block pages opened from disk (no Referer)
+    m = folium.Map(location=[40.73, -73.94], zoom_start=11, tiles="Esri.WorldStreetMap", prefer_canvas=True)
     layers = [
         ("Overlap: risk x outage nights", "expected", VIOLET_RAMP, "crashes/yr on outage nights", 3, True),
         ("Baseline night pedestrian risk", "score", BLUE_RAMP, "crashes/yr", 2, False),

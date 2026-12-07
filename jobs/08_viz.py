@@ -1,5 +1,6 @@
 """Stage 8: report figures, their table twins, and the interactive map -> <repo>/reports/ (or `reports_dir` in the config)."""
 import pandas as pd
+from pyspark.errors import AnalysisException
 from pyspark.sql import functions as F
 
 from lightsout import viz
@@ -10,9 +11,13 @@ from lightsout.spark import get_spark, read_pandas, read_table
 def _maybe(cfg, spark, name):
     try:
         return read_pandas(cfg, spark, name)
-    except Exception:  # stage not run yet
+    except AnalysisException:  # stage not run yet
         print(f"skipping: out/{name} not found")
         return None
+
+
+def clock(c):
+    return F.hour(c) + F.minute(c) / 60
 
 
 if __name__ == "__main__":
@@ -25,12 +30,15 @@ if __name__ == "__main__":
     # 1. hour x month heatmap of pedestrian crashes
     crashes = read_table(cfg, spark, "gold", "crashes").filter("is_ped")
     sun_df = read_table(cfg, spark, "gold", "sun")
-    days = read_table(cfg, spark, "gold", "periods").filter("period = 'day'") \
+    days = (
+        read_table(cfg, spark, "gold", "periods").filter("period = 'day'")
         .groupBy(F.month("date").alias("month")).agg(F.count("*").alias("n_days")).toPandas()
-    hm = crashes.groupBy(F.month("crash_date").alias("month"), F.hour("crash_ts").alias("hour")) \
+    )
+    hm = (
+        crashes.groupBy(F.month("crash_date").alias("month"), F.hour("crash_ts").alias("hour"))
         .agg(F.count("*").alias("crashes")).toPandas().merge(days, on="month")
+    )
     hm["per_100_days"] = hm["crashes"] / hm["n_days"] * 100
-    clock = lambda c: F.hour(c) + F.minute(c) / 60  # noqa: E731
     sun_m = sun_df.groupBy(F.month("date").alias("month")).agg(
         F.avg(clock("sunrise")).alias("sunrise_h"), F.avg(clock("sunset")).alias("sunset_h")).toPandas()
     viz.hour_month_heatmap(hm, sun_m, fig / "01_hour_month_heatmap.png")

@@ -40,7 +40,6 @@ from pyspark.sql import functions as F
 
 from . import geo, sun
 from .config import Config
-from .exposure import geo_defs
 from .spark import read_table
 
 
@@ -55,7 +54,8 @@ def footprint_counts(cells: DataFrame, crashes: DataFrame, ring: int, h3_mode: s
 
 def fit_prior(y: pd.Series) -> tuple[float, float]:
     """Method-of-moments gamma prior for Poisson counts: returns (mean, shape)."""
-    m, v = float(y.mean()), float(y.var(ddof=1)) if len(y) > 1 else 0.0
+    m = float(y.mean())
+    v = float(y.var(ddof=1)) if len(y) > 1 else 0.0
     if m <= 0:
         return 0.0, 1.0
     excess = v - m
@@ -78,7 +78,7 @@ def cell_scores(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -> pd.Da
     crashes = read_table(cfg, spark, "gold", "crashes").filter(
         F.col("is_ped") & (F.col("period") == "night") & (F.col("period_date") <= F.lit(train_end))
     )
-    ring = geo_defs(cfg)["r10k1"][1]
+    ring = cfg.analysis["ring"]
 
     # borough of a cell = the most common borough among its complaints
     w = Window.partitionBy("cell").orderBy(F.desc("n"), "borough")
@@ -124,12 +124,12 @@ def holdout_complaints(cfg: Config, spark: SparkSession, h3_mode: str = "udf") -
     data_end = periods.agg(F.max("date")).first()[0]
     crashes = read_table(cfg, spark, "gold", "crashes").filter("is_ped and period = 'night'")
 
-    c = sun.label_period(complaints, sun_df, "created_ts").withColumnRenamed("period_date", "night0")
+    c = sun.first_night(complaints, sun_df, "created_ts")
     c = c.filter(
         (F.to_date("created_ts") > F.lit(a["train_end"])) & (F.date_add("night0", n - 1) <= F.lit(data_end))
     ).select("unique_key", "cell", "created_ts", "night0", "borough", "descriptor")
 
-    ring = geo.ring_table(c, "cell", geo_defs(cfg)["r10k1"][1], h3_mode)
+    ring = geo.ring_table(c, "cell", cfg.analysis["ring"], h3_mode)
     cr = crashes.groupBy(F.col("cell").alias("footprint_cell"), "period_date").agg(F.count("*").alias("n"))
     hits = (
         c.join(ring, "cell").join(cr, "footprint_cell")
@@ -159,7 +159,10 @@ def evaluate(scores: pd.DataFrame, test: pd.DataFrame) -> tuple[pd.DataFrame, di
             "perfect": capture_curve(y, y, grid),
         }
     )
-    at = lambda col, q: float(curve.loc[(curve.top_share - q).abs().idxmin(), col])  # noqa: E731
+
+    def at(col, q):
+        return float(curve.loc[(curve.top_share - q).abs().idxmin(), col])
+
     summary = {
         "test_complaints": int(len(t)),
         "crashes_in_window": int(y.sum()),

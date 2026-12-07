@@ -62,8 +62,8 @@ New York City.
 
 \paragraph{Summary.} Every year New Yorkers file tens of thousands of 311 complaints about dark
 streetlights, and as far as we know the city fixes them roughly in the order they come in. We
-wanted to know whether that order could be smarter. To find out, we linked the 624,000
-police-reported collisions since 2020 that have usable coordinates to 234,000 Street Light
+wanted to know whether that order could be smarter. To find out, we linked the 578,000
+police-reported collisions since April 2020 that have usable coordinates to 234,000 Street Light
 Condition complaints (the dark-lamp and placebo types, again only those with coordinates). The
 link works by place, using H3 hexagons with an edge of about 66\,m, and by time, using the
 actual sunrise and sunset for every date. The pipeline is written in PySpark. It runs on NYU
@@ -74,13 +74,13 @@ Our four questions (listed under Objectives) boil down to two. Does the risk of 
 pedestrian crash go up while a streetlight complaint is open? And can collision data produce a
 better repair order than first come, first served? For the first, we compared each location
 with itself, at night and by day, with and without an open complaint, and found no measurable
-rise. The night-to-day rate ratio is 0.95 (95\% interval 0.87 to 1.04), and every sensitivity
+rise. The night-to-day rate ratio is 0.96 (95\% interval 0.87 to 1.06), and every sensitivity
 check and placebo test points the same way. Darkness itself does matter. Pedestrian crashes in
 the evening rush nearly double when those hours fall after sunset, while midday crashes rise
-only 14\% between the same seasons. For the second question, a simple priority score built from
+only 13\% between the same seasons. For the second question, a simple priority score built from
 each location's history of nighttime crashes does much better than arrival order. Its top 10\%
-of complaints cover 30\% of the nighttime pedestrian crashes that happen nearby in the following
-week, compared with 10\% for arrival order. A Spark MLlib classifier adds little on top of the
+of complaints cover 31\% of the nighttime pedestrian crashes that happen nearby in the following
+week, compared with 9\% for arrival order. A Spark MLlib classifier adds little on top of the
 score.
 
 \paragraph{Objectives.} Pedestrian safety is central to the city's Vision Zero programme, and
@@ -192,10 +192,10 @@ files and submits each stage to the cluster.
 The heavy lifting happens on the executors. They parse and clean the 2.3 million crash rows and
 313,000 complaints, assign H3 cells with a pandas UDF, expand each complaint to the cells of its
 footprint and to every day and night it was open, and join that exposure table to the crashes
-on cell, date and period. The exposure table has 97.8 million rows across all window
-definitions and footprints, and 32.0 million for the main definition alone. MLlib training also
+on cell, date and period. The exposure table has 95.5 million rows across all window
+definitions and footprints, and 31.4 million for the main definition alone. MLlib training also
 runs on the executors. Only small summaries reach the driver. For each estimate, Spark first reduces the joined data to crash counts and hours per
-cell, month and period, which comes to 53,029 strata for the main estimate. The driver then
+cell, month and period, which comes to 50,167 strata for the main estimate. The driver then
 collects these and computes the Mantel--Haenszel ratio and its 2,000-replicate cluster
 bootstrap in NumPy. The priority score fits its gamma--Poisson prior and ranks complaints in
 pandas, working from per-cell counts, and the figures are drawn from summary tables. The one
@@ -247,8 +247,8 @@ On the Docker cluster (two executors with 4 cores in total, on a 24-core laptop 
 memory), stages 2 to 8 take just over 5 minutes on the full data (Table~\ref{tab:times}). We
 used Spark's monitoring API to check that the work was really being shared. During the effect
 stage, the two executors were running in different containers and had each finished half of
-the tasks so far (12 and 12), writing 236 and 168\,MB of shuffle data. The result tables match
-our earlier single-process run, with two exceptions. Gradient-boosted trees draw their 80\%
+the tasks so far (12 and 12), writing 236 and 168\,MB of shuffle data. When we first moved to
+the cluster, the result tables matched our earlier single-process run, with two exceptions. Gradient-boosted trees draw their 80\%
 subsample separately in each partition, so their metrics shift in the third decimal when the
 partition layout changes. The other exception was a small bug. The score ranking used to break
 ties in whatever order Spark happened to return the rows, and the cluster run exposed this. Ties
@@ -262,14 +262,14 @@ are now broken by report time, which moved the top-10\% capture share from 28.8\
 Stage & Docker cluster (s) & Dataproc (s) \\
 \midrule
 2. Clean               & 24  & 221 \\
-3. Place and time keys & 11  & 180 \\
-4. Exposure table      & 124 & 635 \\
-5. Effect estimate     & 81  & 789 \\
+3. Place and time keys & 12  & 180 \\
+4. Exposure table      & 115 & 635 \\
+5. Effect estimate     & 80  & 789 \\
 6. Priority score      & 13  & 200 \\
-7. MLlib models        & 52  & 385 \\
+7. MLlib models        & 49  & 385 \\
 8. Figures and map     & 13  & 176 \\
 \midrule
-Total                  & 318 & 2,586 \\
+Total                  & 306 & 2,586 \\
 \bottomrule
 \end{tabular}
 \caption{Run time per stage on the full data: the Docker cluster (2 executors, 4 cores) and
@@ -282,7 +282,8 @@ master node with 120\,GB of memory, two primary workers with 16 vCPUs and 60\,GB
 secondary workers. We could not see which image version it uses. There, the same jobs read the
 raw data from HDFS, wrote every table back to HDFS and registered it in the cluster's Hive
 metastore. We submitted in client mode and limited the run to 4 executors so that we would not
-crowd a cluster other students share. The results matched the Docker run. The effect
+crowd a cluster other students share. This run used the code from before the last fixes
+described in Section~\ref{sec:challenges}, and it matched the Docker run of that same code. The effect
 estimates, the score ranking and the Hive query results were identical digit for digit, and the
 logistic regression agreed to four decimals. Only the gradient-boosted trees came out
 differently (ROC AUC 0.732 against 0.743, top-10\% lift 2.97 against 3.12), for the partition
@@ -318,7 +319,7 @@ wall-clock time, and we convert sunrise and sunset to the same convention. A cra
 counts towards the previous evening's night.
 
 Matching crashes to complaints was the main performance question. A distance join between
-624,000 crashes and 234,000 complaints with coordinates, repeated for every night, would be very
+578,000 crashes and 234,000 complaints with coordinates, repeated for every night, would be very
 expensive. Instead, we give every record an H3 cell and expand each complaint to the cells of
 its footprint. The spatial match then becomes an equi-join on cell and date, which Spark can
 partition and shuffle efficiently.
@@ -344,6 +345,17 @@ together and leave room for the Python worker processes, which run outside the J
 
 Finally, 18\% of complaints and 7\% of crashes have no usable coordinates, and we had to leave
 them out (Section~\ref{sec:data}).
+
+A last review of the code, a few days before the demo, found four timing mistakes, and we
+fixed them and reran everything. (1) The 311 data starts on 1~January 2020, so outages that
+began in late 2019 were missing and early 2020 looked better lit than it was. The analysis now
+starts on 31~March 2020, 90 days later, while still using the complaints from January on.
+(2) About 10,600 crashes are logged at exactly 00:00, around 50 times more than any other
+minute, which means the time is unknown. We drop them, since we cannot tell day from night.
+(3) The 7-night window for the score and the classifier started with the night already in
+progress, so it could include a crash from before the report. It now starts with the first
+night after the report. (4) The last night of the data was only half covered and is now left
+out. None of these changed a conclusion: the main estimate moved from 0.95 to 0.96.
 
 % ---------------------------------------------------------------------------------------
 \section{Changes in Technology}
@@ -399,7 +411,7 @@ cluster UI shows each stage's tasks split between them. It does run on a single 
 though, and it has no distributed storage, since the shared folder stands in for HDFS. The
 Dataproc run fills both gaps. There, the data and every table lived in HDFS, YARN placed the
 executors on separate worker machines, the tables were registered in the cluster's Hive
-metastore, and the results matched the Docker run. That run also took eight times as long, but
+metastore, and the results matched a Docker run of the same code. That run also took eight times as long, but
 it used a different configuration (Section~\ref{sec:code-run}), so the comparison is between two
 set-ups rather than two platforms.
 
@@ -426,7 +438,7 @@ ran four kinds of checks.
         used, meaning there was no earlier complaint of the same kind in the same cell in the
         previous 56 days, so follow-up reports do not blur the picture. We also leave out
         ``Lamppost Knocked Down'', because a crash is often what knocked the post down. That
-        leaves about 124,000 dark-lamp complaints.
+        leaves about 118,000 dark-lamp complaints.
   \item \textbf{Sensitivity grid.} We vary the window definition, the footprint size and the
         cell resolution, exclude the 30 minutes around sunrise and sunset, and try other crash
         outcomes.
@@ -434,18 +446,18 @@ ran four kinds of checks.
         and deliberate confounding by place and season. The estimator recovers 1.5, and 1.0
         when nothing is planted. We also planted an effect in the real data.
         \texttt{scripts/planted\_real.py} duplicates a random half of the night pedestrian
-        crashes inside outage windows (main definition), which multiplies them by 1.51. The
-        main estimate then moves from 0.95 to 1.42 (1.29 to 1.55), close to the 1.43 we would
-        expect ($0.948 \times 1.51$). The output is saved in
+        crashes inside outage windows (main definition), which multiplies them by 1.50. The
+        main estimate then moves from 0.96 to 1.44 (1.30 to 1.58), close to the 1.44 we would
+        expect ($0.960 \times 1.50$). The output is saved in
         \texttt{reports/tables/02\_planted\_real.csv}.
 \end{itemize}
 
 Every variant sits at 1.0 within its interval (Table~\ref{tab:effects}). For pedestrian
-crashes, the intervals rule out an increase of more than roughly 4 to 9\%, depending on how the
+crashes, the intervals rule out an increase of more than roughly 6 to 12\%, depending on how the
 window is defined, and the placebo complaints also sit at 1.0, as they should. The event study
 tells the same story (Figure~\ref{fig:event}). In the week before a report (nights $-7$ to
-$-1$), the night-to-day ratio is 1.05 (0.98 to 1.13) compared with the baseline of nights $-28$
-to $-8$, and in the week after (nights 0 to 6) it is 1.03 (0.96 to 1.11). These are simple
+$-1$), the night-to-day ratio is 1.05 (0.97 to 1.13) compared with the baseline of nights $-28$
+to $-8$, and in the week after (nights 0 to 6) it is 1.04 (0.96 to 1.12). These are simple
 Poisson intervals on the four crash counts. Unlike the bootstrap behind
 Table~\ref{tab:effects}, they ignore clustering and the overlap between neighbouring
 footprints, so the real uncertainty is larger, and both already include 1.0. The slightly
@@ -460,17 +472,17 @@ Section~\ref{sec:results}).
 \toprule
 Analysis & Night\,/\,day ratio & 95\% interval & Night crashes in outage \\
 \midrule
-Main: closed-date window, 7-cell footprint  & 0.95 & 0.87--1.04 & 4,499 \\
-Fixed 7-day window                          & 1.02 & 0.95--1.09 & 2,391 \\
-Closed-date window capped at 30 days        & 1.00 & 0.92--1.09 & 2,695 \\
-Same cell only (no neighbours)              & 0.95 & 0.81--1.10 & 1,305 \\
-Coarser cell (resolution 9)                 & 0.95 & 0.87--1.05 & 4,566 \\
-Excluding 30 min around sunrise/sunset      & 0.94 & 0.85--1.03 & 3,958 \\
-Outcome: any injury crash                   & 0.99 & 0.95--1.03 & 19,715 \\
-Outcome: all crashes                        & 1.02 & 0.99--1.04 & 47,330 \\
+Main: closed-date window, 7-cell footprint  & 0.96 & 0.87--1.06 & 4,262 \\
+Fixed 7-day window                          & 1.03 & 0.96--1.11 & 2,228 \\
+Closed-date window capped at 30 days        & 1.02 & 0.94--1.12 & 2,544 \\
+Same cell only (no neighbours)              & 0.99 & 0.85--1.16 & 1,245 \\
+Coarser cell (resolution 9)                 & 0.98 & 0.89--1.08 & 4,328 \\
+Excluding 30 min around sunrise/sunset      & 0.96 & 0.86--1.06 & 3,731 \\
+Outcome: any injury crash                   & 1.00 & 0.95--1.04 & 18,591 \\
+Outcome: all crashes                        & 1.02 & 0.99--1.04 & 44,016 \\
 \midrule
-Placebo complaints, closed-date window      & 1.02 & 0.80--1.30 & 411 \\
-Placebo complaints, fixed window            & 0.99 & 0.84--1.16 & 342 \\
+Placebo complaints, closed-date window      & 1.01 & 0.78--1.29 & 392 \\
+Placebo complaints, fixed window            & 0.96 & 0.82--1.13 & 310 \\
 \bottomrule
 \end{tabular}
 \caption{Effect of an open complaint: night rate ratio divided by day rate ratio.
@@ -490,14 +502,14 @@ complaints (right).}
 \subsection{Machine-learning classifier}
 
 Table~\ref{tab:ml} and Figure~\ref{fig:models} compare the two MLlib models with the priority
-score on the 57,343 test complaints, for two different targets. Two of the measures need a
+score on the 57,245 test complaints, for two different targets. Two of the measures need a
 short explanation. \emph{Top-10\% lift} is the share of complaints followed by a crash among
 the 10\% ranked highest, divided by the base rate, so 1.0 means no better than chance.
 \emph{PR AUC} is the area under the precision-recall curve. For a rare outcome it says more than
 ROC AUC, and its chance level equals the base rate. Lift counts complaints that are followed by
 at least one crash, while the capture share in Table~\ref{tab:capture} counts crashes, so a
 complaint near several crashes counts several times there. That is why the score's top 10\%
-reaches 30\% of crashes but has a lift of 2.9.
+reaches 31\% of crashes but has a lift of 3.1.
 
 \begin{table}[h]
 \centering
@@ -508,25 +520,25 @@ reaches 30\% of crashes but has a lift of 2.9.
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Model & ROC AUC & PR AUC & Lift & ROC AUC & PR AUC & Lift \\
 \midrule
-Logistic regression       & 0.74 & 0.034 & 3.1 & 0.75 & 0.27 & 2.9 \\
-Gradient-boosted trees    & 0.74 & 0.034 & 3.1 & 0.75 & 0.27 & 2.9 \\
-Priority score            & 0.73 & 0.033 & 2.9 & 0.69 & 0.21 & 2.4 \\
-Last year's count only    & 0.66 & 0.027 & 2.4 & 0.63 & 0.18 & 2.0 \\
+Logistic regression       & 0.75 & 0.036 & 3.3 & 0.75 & 0.26 & 3.0 \\
+Gradient-boosted trees    & 0.75 & 0.036 & 3.3 & 0.75 & 0.25 & 3.0 \\
+Priority score            & 0.74 & 0.034 & 3.1 & 0.70 & 0.20 & 2.4 \\
+Last year's count only    & 0.66 & 0.026 & 2.3 & 0.63 & 0.17 & 2.0 \\
 \bottomrule
 \end{tabular}
-\caption{Test-period performance (2025 onward); lift is the top-10\% lift. Base rates: 1.3\%
-for a nighttime pedestrian crash within 7 nights, 10.7\% for any nighttime crash.}
+\caption{Test-period performance (2025 onward); lift is the top-10\% lift. Base rates: 1.2\%
+for a nighttime pedestrian crash in the next 7 nights, 10.1\% for any nighttime crash.}
 \label{tab:ml}
 \end{table}
 
 \noindent What we take from these numbers:
 \begin{enumerate}
   \item For the pedestrian target, both models beat the priority score only slightly (top-10\%
-        lift 3.1 against 2.9), so the simpler score is the practical choice. On Dataproc the
-        gradient-boosted trees reached a lift of only 2.97, so even that small gain does not
-        hold up from run to run.
-  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.27 against
-        0.21, lift 2.9 against 2.4).
+        lift 3.3 against 3.1), so the simpler score is the practical choice. On Dataproc the
+        gradient-boosted trees' lift changed from 3.12 to 2.97 with nothing but a different
+        partition layout, so a gain of this size does not hold up from run to run.
+  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.25 to 0.26
+        against 0.20, lift 3.0 against 2.4).
   \item The features that matter most in the gradient-boosted trees are the footprint's daytime
         and nighttime crash counts over the previous year and the length of the night. Again,
         what predicts crashes is the location's history, not the outage.
@@ -606,24 +618,25 @@ can be reproduced without downloading everything again.
         \url{https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95}:
         2,305,982 rows going back to July 2012, with 29 columns including the crash date and
         time, coordinates, borough and the number of pedestrians injured and killed. Our
-        analysis uses the 674,047 crashes since 1~January 2020, of which 57,113 involved an
+        analysis uses the 635,056 crashes since 31~March 2020, of which 54,889 involved an
         injured or killed pedestrian.
   \item \textbf{311 Service Requests, Street Light Condition} [2],
         \url{https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9}:
         313,487 complaints since 2020. We grouped the problem descriptors into three kinds.
-        \emph{Dark} complaints (253,655) cover lamps that are out, dim, cycling or missing, and
+        \emph{Dark} complaints (253,749) cover lamps that are out, dim, cycling or missing, and
         lampposts that were knocked down. \emph{Placebo} complaints (30,369) are about problems
         where the lamp still works: a base door that is open or damaged, exposed wiring, a
         foreign attachment, or a lamp burning during the day. The rest are \emph{other}
-        (29,463).
+        (29,369).
 \end{itemize}
 
 \paragraph{Data quality.} Cleaning the data turned up several problems that shaped the design.
 \begin{itemize}
-  \item Of the crashes since 2020, 7\% (49,659) have no usable coordinates, and neither do 18\%
-        of complaints (57,171). We exclude them.
+  \item Of the crashes since 31~March 2020, 7\% (46,517) have no usable coordinates, and neither
+        do 18\% of complaints (57,171). We exclude them. We also drop about 10,600 crashes logged
+        at exactly 00:00, which is how an unknown time is recorded.
   \item The closed date on a complaint is not a reliable repair time. Of the dark-lamp
-        complaints, 34,363 (14\%) are closed \emph{before} they were created and 86,015 (34\%)
+        complaints, 34,370 (14\%) are closed \emph{before} they were created and 86,037 (34\%)
         are closed within a day, and the resolution text is one generic sentence. That is why we
         run two definitions of the outage window side by side (Section~\ref{sec:effect}).
   \item A complaint records when someone \emph{reported} a lamp, not when it failed, and a
@@ -683,31 +696,33 @@ reporting habits. The number we report is
   \text{effect} = RR_{\text{night}} \,/\, RR_{\text{day}} .
 \]
 Confidence intervals come from a bootstrap that resamples neighbourhoods (H3 resolution-8
-cells, about 1,030 clusters), so that nearby cells are not treated as independent.
+cells, about 1,020 clusters), so that nearby cells are not treated as independent.
 Section~\ref{sec:checks} describes the checks on this estimate.
 
 \paragraph{Priority score.} For each cell, the score counts the nighttime pedestrian crashes in
-its footprint during the training period (2020 to 2024), shrunk toward the borough average with
+its footprint during the training period (April 2020 to 2024), shrunk toward the borough average with
 a gamma--Poisson model, since most footprints have zero or one crash. We evaluate it on the
-57,343 complaints filed from 2025 onward. The question is what share of the nighttime pedestrian
-crashes that happen near a complaint within 7 nights of its report would be reached if the top
+57,245 complaints filed from 2025 onward. The question is what share of the nighttime pedestrian
+crashes that happen near a complaint in the 7 nights after its report would be reached if the top
 $k\%$ of complaints were repaired first, ranking by score compared with ranking by arrival
 within each week.
 
 \paragraph{Classifier.} We use Spark MLlib logistic regression and gradient-boosted trees to
-predict whether a nighttime pedestrian crash will happen in a complaint's footprint within 7
-nights of the report. The features are the footprint's day and night crash counts and complaint
+predict whether a nighttime pedestrian crash will happen in a complaint's footprint in the 7
+nights after the report. The features are the footprint's day and night crash counts and complaint
 count over the previous year, the night length, the hour, month and weekday of the report, the
-complaint type, the borough and the address type. The models are trained on 2021 to 2024
-(121,618 complaints), tested on 2025 onward, and compared with the priority score and with last
+complaint type, the borough and the address type. The models are trained on April 2021 to 2024
+(113,908 complaints), tested on 2025 onward, and compared with the priority score and with last
 year's crash count alone.
 
 \subsection{Results}
 \label{sec:results}
 
 All numbers below come from the full run on the Docker cluster (Section~\ref{sec:code-run}),
-using data extracted on 2026-11-17 that covers 1~January 2020 to 13~November 2026. The Dataproc
-run reproduces them, apart from small differences in the gradient-boosted trees.
+using data extracted on 2026-11-17. The analysis covers 31~March 2020 to 12~November 2026, and
+complaints from 1~January 2020 on are used so that outages already open on 31~March are known.
+The Dataproc run was made before our last fixes (Section~\ref{sec:challenges}) and reproduced
+the Docker results of that version, apart from small differences in the gradient-boosted trees.
 
 \subsubsection*{Darkness and pedestrian crashes}
 
@@ -729,10 +744,10 @@ ORDER BY c.mon, c.period;
 \end{verbatim}
 }
 \noindent Table~\ref{tab:hive} shows the output. Per hour, there are fewer pedestrian crashes
-at night than during the day in every month. Over the whole period there are 720 per 1,000
-hours of darkness against 1,077 per 1,000 hours of daylight, a ratio of 0.67. The ratio is
-lowest in May and June (0.48 and 0.51), when nights are short and start after the evening rush,
-and highest from November to January (0.73 to 0.86), when the evening rush happens in the dark.
+at night than during the day in every month. Over the whole period there are 687 per 1,000
+hours of darkness against 1,074 per 1,000 hours of daylight, a ratio of 0.64. The ratio is
+lowest in May and June (0.45 and 0.48), when nights are short and start after the evening rush,
+and highest from November to January (0.71 to 0.84), when the evening rush happens in the dark.
 So night as a whole is not more dangerous per hour, because most of it falls at times when few
 people are out. Darkness at the same time of day is a different matter, as the next comparison
 shows.
@@ -744,24 +759,24 @@ shows.
 \toprule
 Month & Day (per 1,000 h) & Night (per 1,000 h) & Night\,/\,day \\
 \midrule
-January   & 1,118 & 886   & 0.79 \\
-February  & 1,106 & 790   & 0.71 \\
-March     & 1,093 & 686   & 0.63 \\
-April     & 940   & 501   & 0.53 \\
-May       & 1,031 & 495   & 0.48 \\
-June      & 997   & 511   & 0.51 \\
-July      & 895   & 553   & 0.62 \\
-August    & 904   & 533   & 0.59 \\
-September & 1,165 & 663   & 0.57 \\
-October   & 1,421 & 774   & 0.55 \\
-November  & 1,291 & 940   & 0.73 \\
-December  & 1,206 & 1,041 & 0.86 \\
+January   & 1,089 & 847 & 0.78 \\
+February  & 1,073 & 729 & 0.68 \\
+March     & 1,121 & 691 & 0.62 \\
+April     & 940 & 473 & 0.50 \\
+May       & 1,031 & 466 & 0.45 \\
+June      & 997 & 478 & 0.48 \\
+July      & 895 & 517 & 0.58 \\
+August    & 904 & 506 & 0.56 \\
+September & 1,165 & 633 & 0.54 \\
+October   & 1,421 & 751 & 0.53 \\
+November  & 1,288 & 910 & 0.71 \\
+December  & 1,206 & 1,011 & 0.84 \\
 \midrule
-All year  & 1,077 & 720   & 0.67 \\
+All year  & 1,074 & 687 & 0.64 \\
 \bottomrule
 \end{tabular}
-\caption{Pedestrian crashes per 1,000 hours of daylight and of darkness, 2020-01-01 to
-2026-11-13 (54,334 pedestrian crashes with coordinates): the output of Hive query 2 on the
+\caption{Pedestrian crashes per 1,000 hours of daylight and of darkness, 2020-03-31 to
+2026-11-12 (51,391 pedestrian crashes with coordinates and a known time): the output of Hive query 2 on the
 tables of the full Docker run, rounded.}
 \label{tab:hive}
 \end{table}
@@ -769,9 +784,9 @@ tables of the full Docker run, rounded.}
 Figure~\ref{fig:heatmap} compares the same clock hours across the year, with sunrise and sunset
 drawn on top.
 \begin{enumerate}
-  \item Between 17:00 and 19:00 there are 524 pedestrian crashes per 100 days in November to
+  \item Between 17:00 and 19:00 there are 521 pedestrian crashes per 100 days in November to
         January, when those hours are dark, against 270 in May to July, when they are light.
-  \item At midday (12:00 to 14:00) the seasonal change is much smaller, 239 against 210. The
+  \item At midday (12:00 to 14:00) the seasonal change is much smaller, 237 against 210. The
         evening jump therefore follows darkness, not just winter.
 \end{enumerate}
 
@@ -784,7 +799,7 @@ drawn on top.
 
 \subsubsection*{Does an open complaint raise nighttime risk?}
 
-We find no measurable effect. The main estimate is 0.95 (0.87 to 1.04), and every variant in
+We find no measurable effect. The main estimate is 0.96 (0.87 to 1.06), and every variant in
 Figure~\ref{fig:forest} sits at 1.0 within its interval. Section~\ref{sec:checks} has the full
 sensitivity table, the placebo complaints and the event study. The planted-effect checks show
 that the pipeline \emph{would} detect an effect of 1.5, both in a synthetic city and when we add
@@ -805,8 +820,8 @@ out a small real effect of a dark lamp.
 \subsubsection*{Ranking complaints}
 
 Ranking by score beats arrival order by a wide margin (Figure~\ref{fig:capture},
-Table~\ref{tab:capture}). The test period has 57,343 complaints and 740 nighttime pedestrian
-crashes within 7 nights nearby.
+Table~\ref{tab:capture}). The test period has 57,245 complaints and 718 nighttime pedestrian
+crashes nearby in the 7 nights after the report.
 
 \begin{table}[h]
 \centering
@@ -815,9 +830,9 @@ crashes within 7 nights nearby.
 \toprule
 Complaints handled first & Crashes covered, by score & By arrival order \\
 \midrule
-10\% & 30\% & 10\% \\
-20\% & 49\% & 20\% \\
-50\% & 82\% & 51\% \\
+10\% & 31\% & 9\% \\
+20\% & 50\% & 20\% \\
+50\% & 85\% & 53\% \\
 \bottomrule
 \end{tabular}
 \caption{Share of the following week's nearby nighttime pedestrian crashes reached.}

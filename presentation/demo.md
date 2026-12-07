@@ -72,10 +72,10 @@ runs on the two workers.
 | Statement | Point at |
 |---|---|
 | 1: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
-| 3: how long dark-lamp complaints stay open | 22,747 closed *before* they were created and 67,711 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% on slide 3 counts all of them. |
-| 4: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,248. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
-| 6: open complaints ranked by score | #1 is Essex St & Rivington St: 56th in arrival order. #3 at Broome St & Essex St had been open 9 days when the data was pulled, and is 5,143rd in arrival order. |
-| 7: the effects table | The main ratio is 0.948 (0.867 to 1.039), and every variant sits at about 1.0. |
+| 3: how long dark-lamp complaints stay open | 22,744 closed *before* they were created and 67,728 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% on slide 3 counts all of them. |
+| 4: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,187. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
+| 6: open complaints ranked by score | #1 is Essex St & Rivington St: 62nd in arrival order. #3 at Broome St & Essex St had been open 8 days when the data was pulled, and is 5,151st in arrival order. |
+| 7: the effects table | The main ratio is 0.960 (0.870 to 1.056), and every variant sits at about 1.0. |
 
 ## 4. The map (about 1.5 min)
 
@@ -84,7 +84,7 @@ Switch to browser tab 2, http://localhost:8000/map.html.
 1. The city view: purple hexagons are where nighttime pedestrian risk and outage nights overlap.
    Black dots are the 400 top-ranked open complaints.
 2. Zoom in on the Lower East Side (Delancey St / Essex St). Click the dot at Essex St & Rivington
-   St. The popup shows the score, days open, and rank 1 by score vs 56 by arrival.
+   St. The popup shows the score, days open, and rank 1 by score vs 62 by arrival.
 3. In the top-right panel, switch on "Baseline night pedestrian risk" and then "Outage nights per
    year". Say: "The ranking comes from where pedestrians get hit at night, not from the outage
    itself, which is what the effect estimate told us."
@@ -111,20 +111,20 @@ After the session: `docker compose down`.
   Both pull the estimate toward 1.0. We can rule out a large effect of open complaints, not a
   small effect of dark lamps.
 - **How do you know the pipeline isn't just broken?** The planted-effect test on synthetic data,
-  plus planting effects in the real data: an expected 1.43 is measured as 1.44.
+  plus planting effects in the real data: an expected 1.44 is measured as 1.44 (1.30 to 1.58).
 - **Why H3 and not ZIP codes or census tracts?** Equal-area cells about 66 m across are roughly a
   block, and the six neighbours give a footprint without a distance join.
 - **Why divide by the day ratio?** A lamp can't matter in daylight. Anything else that changes
   while a complaint is open, like roadworks or traffic, shows up in the day ratio and cancels.
 - **Why is it Big Data?** 2.3M crashes × 313k complaints, matched in space and time. The
-  exposure table alone is 98M rows (cell × day/night period × window definition).
+  exposure table alone is 96M rows (cell × day/night period × window definition).
 - **Why both Docker and Dataproc?** Docker gives everyone, graders included, the same cluster
   with one command and no account. It runs real executors, but on one machine with a shared
   folder instead of HDFS. Dataproc adds what Docker can't: HDFS spread over many nodes, YARN and
   a real Hive metastore, at full scale.
-- **Why not just use the classifier?** Its top-10% lift is 3.1, against 2.9 for a one-line score
+- **Why not just use the classifier?** Its top-10% lift is 3.3, against 3.1 for a one-line score
   that DOT could explain to the public. The gradient-boosted trees aren't even stable: they subsample
-  each partition, so they scored 3.12 in Docker and 2.97 on Dataproc. Logistic regression and the
+  each partition, so on the same code they scored 3.12 in Docker and 2.97 on Dataproc. Logistic regression and the
   score were identical on both.
 - **Why was Dataproc 8× slower than a laptop (43 min vs 5)?** The data is only about 1 GB, so
   overhead dominates. Every stage starts a new YARN application on a shared cluster, H3 cells
