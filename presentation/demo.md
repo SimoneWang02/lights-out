@@ -85,8 +85,8 @@ Switch to browser tab 2, http://localhost:8000/map.html.
    Black dots are the 400 top-ranked open complaints.
 2. Zoom in on the Lower East Side (Delancey St / Essex St). Click the dot at Essex St & Rivington
    St. The popup shows the score, days open, and rank 1 by score vs 62 by arrival.
-3. In the top-right panel, switch on "Baseline night pedestrian risk" and then "Outage nights per
-   year". Say: "The ranking comes from where pedestrians get hit at night, not from the outage
+3. In the top-right panel, switch on "Night pedestrian crashes" and then "Nights with a lamp
+   reported out". Say: "The ranking comes from where pedestrians get hit at night, not from the outage
    itself, which is what the effect estimate told us."
 
 After the session: `docker compose down`.

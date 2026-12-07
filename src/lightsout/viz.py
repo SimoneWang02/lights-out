@@ -245,9 +245,9 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
     # OSM's tile servers block pages opened from disk (no Referer)
     m = folium.Map(location=[40.73, -73.94], zoom_start=11, tiles="Esri.WorldStreetMap", prefer_canvas=True)
     layers = [
-        ("Overlap: risk x outage nights", "expected", VIOLET_RAMP, "crashes/yr on outage nights", 3, True),
-        ("Baseline night pedestrian risk", "score", BLUE_RAMP, "crashes/yr", 2, False),
-        ("Outage nights per year", "outage_nights", ORANGE_RAMP, "nights/yr", 0, False),
+        ("Fix first: night risk on dark nights", "expected", VIOLET_RAMP, "crashes/yr on dark nights", 2, True),
+        ("Night pedestrian crashes", "score", BLUE_RAMP, "crashes/yr", 1, False),
+        ("Nights with a lamp reported out", "outage_nights", ORANGE_RAMP, "nights/yr", 0, False),
     ]
     legend_html = []
     for name, col, ramp, unit, digits, show in layers:
@@ -262,16 +262,19 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
             highlight_function=lambda f: {"weight": 2, "color": INK, "fillOpacity": 0.85},
             tooltip=folium.GeoJsonTooltip(
                 fields=["score", "outage_nights", "expected"],
-                aliases=["Night pedestrian crashes / yr (footprint)", "Outage nights / yr",
-                         "Expected crashes / yr on outage nights"],
+                aliases=["Night pedestrian crashes per year nearby", "Nights per year with a lamp reported out",
+                         "Expected crashes per year on those nights"],
             ),
         ).add_to(fg)
         fg.add_to(m)
-        rows = "".join(
-            f'<div><span style="display:inline-block;width:12px;height:12px;background:{c};'
-            f'margin-right:6px;border-radius:2px"></span>{lab}</div>' for c, lab in legend)
-        legend_html.append(f'<div style="margin-top:8px"><b>{name}</b><br>'
-                           f'<span style="color:{MUTED}">{unit}, top {len(top):,} cells</span>{rows}</div>')
+        # one colour bar per layer: lightest to darkest, with the lowest and highest value shown
+        low, high = legend[0][1].split(" to ")[0], legend[-1][1].split(" to ")[1]
+        bar = f'linear-gradient(to right,{",".join(c for c, _ in legend)})'
+        legend_html.append(
+            f'<div style="margin-top:10px"><b>{name}</b>'
+            f'<div style="height:10px;border-radius:2px;margin:4px 0 2px;background:{bar}"></div>'
+            f'<div style="display:flex;justify-content:space-between;color:{MUTED}"><span>{low}</span>'
+            f'<span>{high} {unit}</span></div></div>')
 
     fg = folium.FeatureGroup(name=f"Open complaints: top {top_markers} by score", show=True)
     for _, r in open_ranked.head(top_markers).iterrows():
@@ -294,10 +297,12 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
 
     box = (
         '<div style="position:fixed;bottom:18px;left:12px;z-index:9999;background:#fcfcfb;'
-        'padding:10px 12px;border:1px solid rgba(11,11,11,0.1);border-radius:6px;max-width:270px;'
-        f'font:12px system-ui,-apple-system,Segoe UI,sans-serif;color:{INK}">'
-        '<b>Lights Out</b><br>Hexagons are H3 resolution-10 cells. Switch layers at top right. '
-        'Black dots are streetlight complaints still open, ranked by score.'
+        'padding:10px 12px;border:1px solid rgba(11,11,11,0.1);border-radius:6px;max-width:280px;'
+        f'font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:{INK}">'
+        '<b style="font-size:14px">Lights Out: which lamps to fix first</b><br>'
+        'Each hexagon is about one block. Darker = more night pedestrian crashes expected on nights '
+        'with a lamp out. Black dots: the 400 open complaints with the highest score; click one. '
+        'Other layers at top right.'
         + "".join(legend_html) + "</div>"
     )
     m.get_root().html.add_child(folium.Element(box))
