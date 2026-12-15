@@ -117,7 +117,7 @@ under different lighting. We set out to answer four questions:
 HDFS and on a two-worker Spark cluster in Docker, and it registers its tables in a Hive
 metastore.
 \begin{itemize}
-  \item Apache Spark 3.5 [5] (PySpark and Spark SQL) on NYU Dataproc with HDFS storage, used
+  \item Apache Spark 3.5 [1] (PySpark and Spark SQL) on NYU Dataproc with HDFS storage, used
         for one timed run on the full data.
   \item The same jobs on a Spark standalone cluster with one master and two workers, started
         with Docker Compose. This is our reproducible environment, and it is what we used for
@@ -695,7 +695,7 @@ With more time, we would work on the following.
 \subsection{Data sources}
 \label{sec:data}
 
-Our code is in the repository [7] at \url{https://github.com/SimoneWang02/lights-out}. Both
+Our code is in the repository [2] at \url{https://github.com/SimoneWang02/lights-out}. Both
 datasets come from NYC Open Data. We downloaded them through its SoQL API as one CSV per
 calendar year, because yearly files download faster than the single 450\,MB export and a failed
 year can simply be retried. The data was extracted on 2026-11-17, and that exact extract is
@@ -705,13 +705,13 @@ attached to the repository as a
 
 \begin{itemize}
   \item \href{https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95}{\textbf{Motor
-        Vehicle Collisions - Crashes}} (NYPD) [1]:
+        Vehicle Collisions - Crashes}} (NYPD) [3]:
         2,305,982 rows going back to July 2012, with 29 columns including the crash date and
         time, coordinates, borough and the number of pedestrians injured and killed. Our
         analysis uses the 635,056 crashes since 31~March 2020, of which 54,889 involved an
         injured or killed pedestrian.
   \item \href{https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9}{\textbf{311
-        Service Requests, Street Light Condition}} [2]:
+        Service Requests, Street Light Condition}} [4]:
         313,487 complaints since 2020. We grouped the problem descriptors into three kinds.
         \begin{itemize}
           \item \emph{Dark} complaints (253,749) cover lamps that are out, dim, cycling or
@@ -765,11 +765,11 @@ evaluating the priority ranking (Figure~\ref{fig:flow}).
 \label{fig:flow}
 \end{figure}
 
-\paragraph{Space.} Each crash and complaint gets an H3 cell [3] at resolution~10, a hexagon with
+\paragraph{Space.} Each crash and complaint gets an H3 cell [5] at resolution~10, a hexagon with
 an edge of about 66\,m. A complaint's \emph{footprint} is its own cell plus the six around it,
 roughly a block in every direction.
 
-\paragraph{Time.} Sunrise and sunset for every date come from the Astral library [4], so day and
+\paragraph{Time.} Sunrise and sunset for every date come from the Astral library [6], so day and
 night follow the real seasons rather than fixed clock hours. A crash counts as \emph{night} if
 it happens before sunrise or after sunset, and a crash at 01:30 belongs to the previous
 evening's night. All timestamps are kept in New York wall-clock time.
@@ -788,7 +788,7 @@ complaint footprint covered it.
 
 \paragraph{Effect estimate.} The idea is to compare each place with itself. Each combination of
 cell and month acts as its own control. Within it, night hours are split into those with and
-without an outage, and the crash rates are compared with a Mantel-Haenszel rate ratio [6],
+without an outage, and the crash rates are compared with a Mantel-Haenszel rate ratio [7],
 $RR_{\text{night}}$.
 
 We compute the same ratio for daytime crashes. A dead lamp cannot matter in daylight, so
@@ -994,6 +994,9 @@ switched to show lamp outages or the estimated crashes during outages.}
 \section*{References}
 \addcontentsline{toc}{section}{References}
 \begin{enumerate}[label={[\arabic*]}]
+  \item Apache Spark 3.5: Spark SQL, MLlib and Hive integration.
+        \url{https://spark.apache.org/docs/3.5.3/}
+  \item Project code: \url{https://github.com/SimoneWang02/lights-out}
   \item NYPD, Motor Vehicle Collisions - Crashes, NYC Open Data.
         \url{https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95}
   \item NYC 311, 311 Service Requests from 2020 to Present, NYC Open Data.
@@ -1002,12 +1005,9 @@ switched to show lamp outages or the estimated crashes during outages.}
         \url{https://h3geo.org}
   \item Astral: sunrise, sunset and twilight calculations in Python.
         \url{https://astral.readthedocs.io}
-  \item Apache Spark 3.5: Spark SQL, MLlib and Hive integration.
-        \url{https://spark.apache.org/docs/3.5.3/}
   \item N.~Mantel and W.~Haenszel, Statistical aspects of the analysis of data from
         retrospective studies of disease. \emph{Journal of the National Cancer Institute},
         22(4):719-748, 1959.
-  \item Project code: \url{https://github.com/SimoneWang02/lights-out}
 \end{enumerate}
 
 \end{document}
