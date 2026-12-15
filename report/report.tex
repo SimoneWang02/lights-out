@@ -76,8 +76,8 @@ wanted to know two things. Is a street more dangerous for pedestrians at night w
 streetlight complaint is open? And could crash data give the city a better repair order than
 first come, first served?
 
-To find out, we joined two public datasets: the 578,000 police-reported collisions since April
-2020 that have usable coordinates, and 234,000 Street Light Condition complaints (the dark-lamp
+To find out, we joined two public datasets: the 578,000 police-reported collisions since
+31~March 2020 that have usable coordinates, and 234,000 Street Light Condition complaints (the dark-lamp
 and placebo types, again only those with coordinates). We matched them by place, using a grid of
 small hexagons (H3 cells with an edge of about 66\,m), and by time, using the actual sunrise and
 sunset for every date. Then we compared each location with itself: at night and by day, with and
@@ -120,12 +120,13 @@ metastore.
   \item Apache Spark 3.5 [5] (PySpark and Spark SQL) on NYU Dataproc with HDFS storage, used
         for one timed run on the full data.
   \item The same jobs on a Spark standalone cluster with one master and two workers, started
-        with Docker Compose. This is our reproducible environment, and it is what we use for
+        with Docker Compose. This is our reproducible environment, and it is what we used for
         the live demo.
   \item An Apache Hive metastore, in which every table is registered and then queried with
         Spark SQL (Dataproc's own metastore, and an embedded Derby metastore in Docker).
   \item Spark MLlib, for logistic regression and gradient-boosted trees.
-  \item Parquet tables in a raw, silver, gold and out layout, on a volume that all nodes share.
+  \item A raw, silver, gold and out layout on a volume that all nodes share: CSV files in raw,
+        Parquet tables in the other three.
   \item The H3 hexagonal grid for location and the Astral library for sunrise and sunset.
   \item matplotlib and Folium for the figures and the interactive map, Python 3.11, and pytest.
 \end{itemize}
@@ -202,7 +203,8 @@ Each executor is a separate JVM in its own container, so tasks, shuffles and res
 between them over the network, just as they would on a cluster of real machines. Because
 everyone uses the same image, all three of us work in an identical environment.
 
-\paragraph{Storage.} All intermediate data is stored as Parquet in a medallion layout. The
+\paragraph{Storage.} The data is stored in a medallion layout, as Parquet from the silver
+layer on. The
 \emph{raw} layer holds the downloaded CSVs, \emph{silver} the cleaned tables, \emph{gold} the
 tables with place and time keys, and \emph{out} the results. The repository is mounted at the
 same path in every container, so this shared folder plays the part of HDFS. When Hive is
@@ -265,7 +267,8 @@ the driver at each H3 step.
 \begin{itemize}
   \item \texttt{jobs/} holds the eight thin entry points listed above, and
         \texttt{run\_all.sh} runs them in order and prints how long each stage took.
-  \item \texttt{src/lightsout/} is the shared library: cleaning (\texttt{clean.py}), the sun
+  \item \texttt{src/lightsout/} is the shared library: the download (\texttt{ingest.py}),
+        cleaning (\texttt{clean.py}), the sun
         table (\texttt{sun.py}), H3 keys (\texttt{geo.py}), exposure (\texttt{exposure.py}),
         the effect estimate and event study (\texttt{effect.py}, \texttt{event\_study.py}), the
         priority score (\texttt{score.py}), the MLlib models (\texttt{ml.py}), figures and the
@@ -315,10 +318,13 @@ When we first moved to the cluster, the result tables matched our earlier single
 with two exceptions:
 \begin{itemize}
   \item Gradient-boosted trees draw their 80\% subsample separately in each partition, so their
-        metrics shift in the third decimal when the partition layout changes.
+        metrics change with the partition layout: in the third decimal between these two
+        runs, and by about 0.01 in ROC AUC on Dataproc, which used many more partitions (see
+        below).
   \item The cluster run exposed a small bug. The score ranking used to break ties in whatever
         order Spark happened to return the rows. Ties are now broken by report time, which
-        moved the top-10\% capture share from 28.8\% to 29.6\%.
+        moved the top-10\% capture share from 28.8\% to 29.6\% at that time. After our last
+        round of fixes it is 31\% (Section~\ref{sec:results}).
 \end{itemize}
 
 \paragraph{On NYU Dataproc.} We also ran the pipeline once on NYU's Dataproc cluster. It runs
@@ -368,8 +374,23 @@ These are the main problems we ran into and what we did about each one.
         expand each complaint to the cells of its footprint. The spatial match then becomes an
         equi-join on cell and date, which Spark can partition and shuffle efficiently.
   \item \textbf{Missing coordinates.} 18\% of complaints and 7\% of crashes have no usable
-        coordinates, and we had to leave them out (Section~\ref{sec:data}).
+        coordinates, and we had to leave them out (Section~\ref{sec:data}). This is a limit of
+        the data that we did not solve. Geocoding the street names would recover most of the
+        complaints (Section~\ref{sec:future}).
+  \item \textbf{No packages on the Dataproc executors.} We could only install Python packages
+        for our own user on the master node, so the H3 library was missing on the workers and
+        our pandas UDF could not run there. We added a second mode that collects the distinct
+        coordinates and computes their cells on the driver (Section~\ref{sec:code-run}). It
+        gives the same cells, but it is slower.
+  \item \textbf{Results that depended on how Spark split the data.} On the cluster, tied
+        scores came back in a different order, which changed the ranking, and the
+        gradient-boosted trees gave different metrics for a different partition layout. We
+        fixed the first by breaking ties on report time. The second is how MLlib samples, so
+        we report the tree metrics as approximate (Section~\ref{sec:code-run}).
 \end{itemize}
+
+The lesson we took from these: check early what the key field really records and what the
+cluster lets you install, and never let a result depend on row order.
 
 
 % ---------------------------------------------------------------------------------------
@@ -642,9 +663,11 @@ FROM out_effects;
   \item \textbf{Start with Docker.} We only learned about Docker in a later lecture. Next time
         we would use it from the first day, so that all three of our devices run the same
         set-up from the start.
-  \item \textbf{Pick a different idea.} Our main idea did not work out the way we hoped. In
-        our data, broken streetlights have little influence on crashes, so the central result
-        is ``no effect''. A different question might have given us a stronger finding.
+  \item \textbf{Check the key field before choosing the question.} Our central result is that
+        an open complaint has no measurable effect, and one reason may be that the closed date
+        does not tell us when a lamp was really dark. Next time we would profile the field the
+        whole question rests on first, and look for repair records before building on it
+        (Section~\ref{sec:future}).
 \end{itemize}
 
 % ---------------------------------------------------------------------------------------
@@ -778,7 +801,7 @@ Confidence intervals come from a bootstrap that resamples neighbourhoods (H3 res
 cells, about 1,020 clusters), so that nearby cells are not treated as independent.
 
 \paragraph{Priority score.} For each cell, the score counts the nighttime pedestrian crashes in
-its footprint during the training period (April 2020 to 2024). Most footprints have zero or one
+its footprint during the training period (31~March 2020 to the end of 2024). Most footprints have zero or one
 crash, so the count is shrunk toward the borough average with a gamma-Poisson model.
 
 We evaluate the score on the 57,245 complaints filed from 2025 onward. The question is what
@@ -792,7 +815,7 @@ nights after the report. The features are:
 \begin{itemize}
   \item the footprint's day and night crash counts and complaint count over the previous year;
   \item the night length;
-  \item the hour, month and weekday of the report;
+  \item the hour and month of the report, and whether it falls on a weekend;
   \item the complaint type, the borough and the address type.
 \end{itemize}
 The models are trained on April 2021 to 2024 (113,908 complaints), tested on 2025 onward, and
@@ -880,8 +903,15 @@ We find no measurable effect. The main estimate is 0.96 (0.87 to 1.06), and ever
 Figure~\ref{fig:forest} sits at 1.0 within its interval.
 
 The planted-effect checks show that the pipeline \emph{would} detect an effect of 1.5, both in
-a synthetic city and when we add one to the real data. So the null result is not caused by a
-broken pipeline.
+a synthetic city (a unit test) and when we add one to the real data. When we duplicate half of
+the nighttime pedestrian crashes inside outage windows, the main estimate moves from 0.96 to
+1.44 (1.30 to 1.58), against 1.44 expected. So the null result is not caused by a broken
+pipeline.
+
+The event study agrees, and it does not use the closed date at all. It counts pedestrian
+crashes in each footprint on the 28 nights before and after a report. Compared with nights 8
+to 28 before the report, the night-to-day ratio is 1.05 (0.97 to 1.13) in the week before the
+report and 1.04 (0.96 to 1.12) in the week after, with Poisson 95\% intervals.
 
 \begin{figure}[H]
 \centering
@@ -930,8 +960,9 @@ would matter most if lighting matters at all.
 
 The trained classifiers add little on top of the score. Among the 10\% of test complaints
 that each method ranks highest, a nighttime pedestrian crash follows 3.3 times as often as
-average for both MLlib models, against 3.1 times for the priority score. So the simpler score
-is the practical choice.
+average for both MLlib models, against 3.1 times for the priority score. That gap is no
+larger than the trees' own run-to-run variation (3.12 in Docker against 2.97 on Dataproc for
+the same code, Section~\ref{sec:code-run}). So the simpler score is the practical choice.
 
 An interactive Folium map (the map.html file in the reports folder, also
 \href{https://simonewang02.github.io/lights-out/reports/map.html}{online},
@@ -952,7 +983,8 @@ switched to show lamp outages or the estimated crashes during outages.}
 \subsubsection*{Conclusion}
 
 \begin{itemize}
-  \item Darkness clearly raises the risk to pedestrians.
+  \item At the same clock hour, darkness clearly raises the risk to pedestrians, although
+        night as a whole has fewer pedestrian crashes per hour than day.
   \item An open streetlight complaint, as recorded by 311, does not measurably add to it.
   \item Even so, collision history gives a much better repair order than arrival, and a simple
         shrunken score does almost as well as a trained classifier.
