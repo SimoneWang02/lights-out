@@ -3,7 +3,7 @@
 Streetlight outages and nighttime pedestrian collisions in New York City.
 CS-GY 6513 Big Data, Fall 2026 — Yiyuchen Hu, Steven Kang, Simone Wang.
 
-**Live site: https://simonewang02.github.io/lights-out/**
+**Live site: https://simonewang02.github.io/lights-out/reports/dashboard.html**
 
 The pipeline links NYPD Motor Vehicle Collisions to 311 Street Light Condition complaints by
 place (H3 hexagons) and time (sunrise/sunset), estimates how crash risk changes at night while
