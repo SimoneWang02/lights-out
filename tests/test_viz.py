@@ -25,6 +25,8 @@ def test_build_map_writes_title_and_both_ranks(tmp_path):
     assert "lo-pin" not in page and "under this pin" not in page
     assert ('<button type="button" class="lo-band" data-band="0" aria-pressed="false"><span data-c="0"></span>1 to 2</button></div>'
             in page)
+    # the dots keep one set of colours on every layer, and no layer's blocks share their orange
+    assert page.count('"dots": ["#6f2b0e", "#c4501f", "#f1936f"]') == 1 and "#eb6834" not in page
     assert "fix-first list, by score" in page and "Place in line if fixed in the order reported" in page
     # two reports at the same spot become one dot and one popup, but keep a list row each
     assert '"n": "1, 2"' in page and "2 open 311 complaints at this corner" in page

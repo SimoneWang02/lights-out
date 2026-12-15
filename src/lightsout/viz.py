@@ -30,6 +30,7 @@ BLUE = "#2a78d6"
 ORANGE = "#eb6834"
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 ORANGE_RAMP = ["#fbd9cb", "#f6b79d", "#f1936f", "#eb6834", "#c4501f", "#9a3d16", "#6f2b0e"]
+TEAL_RAMP = ["#c1eaeb", "#83d5d9", "#20c0c7", "#0ea1a8", "#0a8287", "#076468", "#01474a"]
 VIOLET_RAMP = ["#dcd8f7", "#bcb4ef", "#9a8fe6", "#7667dc", "#5443c2", "#40329a", "#2d2370"]
 
 
@@ -490,9 +491,10 @@ document.addEventListener("DOMContentLoaded", () => {
     : l.gj.bindTooltip(x => block(x.feature.properties), {sticky: true, className: "lo-tip", opacity: 0.97}));
 
   const dots = L.featureGroup().addTo(map), byRank = {};
+  CFG.dots.forEach((c, j) => document.body.style.setProperty("--c" + j, c));  // dot colours, for the key and the list
   CFG.stops.slice().reverse().forEach(d => {  // drawn last = on top, so the highest ranks sit above the rest
     d.label = "Ranked " + d.n.replace(/, (?=[^,]*$)/, " and ") + ": " + d.name + (d.k > 1 ? " (" + d.k + " reports at this corner)" : "");
-    const mk = L.circleMarker(d.ll, {radius: 4, color: "#fff", weight: 1.5, fillOpacity: 1});
+    const mk = L.circleMarker(d.ll, {radius: 4, color: "#fff", weight: 1.5, fillOpacity: 1, fillColor: CFG.dots[d.c]});
     mk.c = d.c;  // rank group: 0 = the top corners, 1 and 2 further down the list
     mk.bindPopup(d.html, {maxWidth: 300, maxHeight: d.k > 2 ? 420 : null,
                           autoPanPaddingTopLeft: padTL, autoPanPaddingBottomRight: padBR}).addTo(dots);
@@ -517,8 +519,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const l = layers[i];
     layers.forEach((x, j) => j === i ? map.addLayer(x.fg) : map.removeLayer(x.fg));
     cur = i; zoomStyle(); dots.bringToFront();
-    CFG.stops.forEach(d => d.mk.setStyle({fillColor: l.dots[d.c]}));  // dots in a colour that stands out from these blocks
-    l.dots.forEach((c, j) => document.body.style.setProperty("--c" + j, c));  // dot colours, for the key and the list
     $("lo-low").textContent = l.low; $("lo-high").textContent = l.high;
     $("lo-note").textContent = l.note; $("lo-what").textContent = l.what;
   }
@@ -621,15 +621,15 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
 
     # The score layer comes first, so on load the colours tell the same story as the ranked dots.
     # (name, column, ramp, unit, digits, key word, note under the cards, hint in the hover box)
-    # dots in a hue far from the blocks under them: orange over blue or violet, blue over orange
-    warm, cool = [ORANGE_RAMP[i] for i in (6, 4, 2)], [BLUE_RAMP[i] for i in (6, 4, 2)]  # darker = higher on the list
+    # the dots are orange on every layer, so no layer's blocks use the orange ramp
+    dot_colors = [ORANGE_RAMP[i] for i in (6, 4, 2)]  # darker = higher on the list
     layers = [
         ("Crash risk (the score)", "score", BLUE_RAMP, "night crashes a year", 2, "crash risk (the score)",
          # shortcut: "2020 to 2024" is typed in; pass the years in if train_end in conf changes
          "Night crashes a year on the block and the 6 around it: after dark, a vehicle hit someone on foot "
          "(average of 2020 to 2024). The dots are ranked by this.",
          "night crashes a year on this block and the 6 around it"),
-        ("Lamp outages", "outage_nights", ORANGE_RAMP, "nights a year", 0, "lamp outages",
+        ("Lamp outages", "outage_nights", TEAL_RAMP, "nights a year", 0, "lamp outages",
          "Nights a year a streetlight on the block was reported out to 311.",
          "nights a year a lamp here was reported out to 311"),
         ("Crashes during outages (estimate)", "expected", VIOLET_RAMP, "night crashes a year", 2,
@@ -655,7 +655,7 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
         bar = f"linear-gradient(to right,{','.join(colors)})"
         js_layers.append({"fg": fg.get_name(), "gj": g.get_name(), "bar": bar, "low": low,
                           "high": f"{high} {unit}", "what": what, "note": note, "name": name, "col": col,
-                          "hint": hint, "ink": ramp[5], "dots": cool if ramp is ORANGE_RAMP else warm})
+                          "hint": hint, "ink": ramp[5]})
         radios.append(f'<label class="lo-opt"><input type="radio" name="lo-layer" value="{i}"'
                       f'{" checked" if i == 0 else ""}><span class="lo-sw" style="background:{bar}"></span>{name}</label>')
 
@@ -753,7 +753,7 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
   <div class="lo-bar" id="lo-bar" aria-hidden="true"></div>
   <div class="lo-ends"><span id="lo-low"></span><span id="lo-high"></span></div></div>
 </div>"""
-    cfg = json.dumps({"map": m.get_name(), "layers": js_layers, "stops": stops, "shown": shown,
+    cfg = json.dumps({"map": m.get_name(), "layers": js_layers, "dots": dot_colors, "stops": stops, "shown": shown,
                       "bounds": [[float(top["lat"].min()), float(top["lon"].min())],
                                  [float(top["lat"].max()), float(top["lon"].max())]]}).replace("</", "<\\/")
     root = m.get_root()
