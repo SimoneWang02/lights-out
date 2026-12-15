@@ -30,8 +30,8 @@ BLUE = "#2a78d6"
 ORANGE = "#eb6834"
 BLUE_RAMP = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 ORANGE_RAMP = ["#fbd9cb", "#f6b79d", "#f1936f", "#eb6834", "#c4501f", "#9a3d16", "#6f2b0e"]
-TEAL_RAMP = ["#c1eaeb", "#83d5d9", "#20c0c7", "#0ea1a8", "#0a8287", "#076468", "#01474a"]
-VIOLET_RAMP = ["#dcd8f7", "#bcb4ef", "#9a8fe6", "#7667dc", "#5443c2", "#40329a", "#2d2370"]
+GREEN_RAMP = ["#cce9cc", "#9dd29e", "#69ba6c", "#29a13a", "#1f802c", "#15611f", "#0c4413"]
+MAGENTA_RAMP = ["#f8d3ea", "#eaabd4", "#db80be", "#cb50a9", "#a7388a", "#812569", "#5c164a"]
 
 
 def _style():
@@ -629,10 +629,10 @@ def build_map(cells: pd.DataFrame, open_ranked: pd.DataFrame, path: Path, top_ce
          "Night crashes a year on the block and the 6 around it: after dark, a vehicle hit someone on foot "
          "(average of 2020 to 2024). The dots are ranked by this.",
          "night crashes a year on this block and the 6 around it"),
-        ("Lamp outages", "outage_nights", TEAL_RAMP, "nights a year", 0, "lamp outages",
+        ("Lamp outages", "outage_nights", GREEN_RAMP, "nights a year", 0, "lamp outages",
          "Nights a year a streetlight on the block was reported out to 311.",
          "nights a year a lamp here was reported out to 311"),
-        ("Crashes during outages (estimate)", "expected", VIOLET_RAMP, "night crashes a year", 2,
+        ("Crashes during outages (estimate)", "expected", MAGENTA_RAMP, "night crashes a year", 2,
          "crashes during outages (estimate)",
          "About how many of the score's night crashes a year fall on nights a lamp here is reported out: "
          "score times lamp-out nights, divided by 365. An estimate, and smaller than the score.",
