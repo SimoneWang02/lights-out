@@ -86,7 +86,7 @@ each), so `coord_ok` is false for more crashes than the null share of `lat` alon
 
 ### Rows and coordinates per year
 
-![Rows per year, split by usable coordinates](figures/profile_01_by_year.png)
+![Rows per year, split by usable coordinates](../reports/figures/profile_01_by_year.png)
 
 - Crashes without usable coordinates were 15–16% of each year from 2012 to 2016, 6–10% from 2017 to 2024, and 3% in 2025 and 2026.
 - Complaints without usable coordinates were 42% in 2020 and 36% in 2021, then 4–7% each year from 2022 on.
@@ -96,7 +96,7 @@ each), so `coord_ok` is false for more crashes than the null share of `lat` alon
 
 ### Boroughs
 
-![Share without usable coordinates by borough](figures/profile_02_borough_coords.png)
+![Share without usable coordinates by borough](../reports/figures/profile_02_borough_coords.png)
 
 - 26.1% of crashes since 2020-03-31 have a blank borough. 19.1% of those also lack usable coordinates, against 3–4% in each named borough.
 - Of complaints since 2020-03-31, 4.9% have a blank borough and 0.7% say "UNSPECIFIED". Nearly all of these have no usable coordinates (100% and 97%).
@@ -104,7 +104,7 @@ each), so `coord_ok` is false for more crashes than the null share of `lat` alon
 
 ### Complaint descriptors
 
-![Complaint descriptors by group](figures/profile_03_descriptors.png)
+![Complaint descriptors by group](../reports/figures/profile_03_descriptors.png)
 
 - There are 53 distinct descriptors. The groups come from the `DARK` and `PLACEBO` lists in `src/lightsout/clean.py`. The script checks that every silver row's `kind` matches those lists.
 - Dark: 253,749; placebo: 30,369; other: 29,369. These match the quality table and the report.
@@ -113,7 +113,7 @@ each), so `coord_ok` is false for more crashes than the null share of `lat` alon
 
 ### Time of day
 
-![Crash minute of the hour and complaint hour of the day](figures/profile_04_timing.png)
+![Crash minute of the hour and complaint hour of the day](../reports/figures/profile_04_timing.png)
 
 - Crash times are rounded. 16.9% of crashes since 2020-03-31 are logged at minute :00 and 10.5% at :30, against 1.7% if minutes were spread evenly. 65.0% fall on a multiple of five minutes. So day/night labels within a few minutes of sunrise or sunset are uncertain. The pipeline's sensitivity check that drops crashes within 30 minutes of sunrise or sunset covers this.
 - 11,136 crashes since 2020-03-31 (1.8%) are logged at exactly 00:00, and 10,411 of them have usable coordinates. The report says about 10,600 such crashes are dropped. The profile counts every silver row from the start date to the last crash date (2026-11-13), so its count can differ from the report's.
@@ -121,4 +121,4 @@ each), so `coord_ok` is false for more crashes than the null share of `lat` alon
 
 ## How to reproduce
 
-After stage 2, run `uv run python scripts/profile_data.py --conf conf/local.yaml`. It writes tables to `data/profile/` and figures to `docs/figures/`.
+After stage 2, run `uv run python scripts/profile_data.py --conf conf/local.yaml`. It writes tables to `data/profile/` and figures to `reports/figures/`.

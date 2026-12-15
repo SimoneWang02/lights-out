@@ -1,5 +1,5 @@
 """Data profile of the two sources: raw CSVs and silver tables -> <data_root>/profile/*.csv and
-docs/figures/profile_*.png.
+reports/figures/profile_*.png.
 
 Adds to the stage-2 quality table (out/quality): a data dictionary of the silver columns,
 counts and missing coordinates by year and by borough, complaint descriptors with the group
@@ -24,7 +24,7 @@ from lightsout import clean  # noqa: E402
 from lightsout.config import REPO_ROOT, job_args  # noqa: E402
 from lightsout.spark import get_spark, read_table  # noqa: E402
 
-FIG_DIR = REPO_ROOT / "docs" / "figures"
+FIG_DIR = REPO_ROOT / "reports" / "figures"
 
 # reference palette (dataviz skill): categorical slots 1-3, text inks, recessive grid
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
