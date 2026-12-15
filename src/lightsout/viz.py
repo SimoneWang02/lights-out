@@ -167,7 +167,6 @@ def capture(curve: pd.DataFrame, summary: dict, path: Path) -> Path:
     _style()
     fig, ax = plt.subplots(figsize=(6.6, 5.2))
     x = curve["top_share"] * 100
-    ax.plot(x, curve["perfect"] * 100, color=AXIS, lw=1.5, label="Perfect ranking (upper bound)")
     ax.plot(x, curve["arrival"] * 100, color=MUTED, lw=2, label="Arrival order")
     ax.plot(x, curve["score"] * 100, color=BLUE, lw=2, label="Priority score")
     s20, a20 = summary["score_top20"] * 100, summary["arrival_top20"] * 100
@@ -182,7 +181,7 @@ def capture(curve: pd.DataFrame, summary: dict, path: Path) -> Path:
     ax.set_ylim(0, 100)
     ax.set_xlabel("Share of complaints handled first (%)")
     ax.set_ylabel("Share of nearby night pedestrian crashes covered (%)")
-    ax.legend(loc="upper left", bbox_to_anchor=(0, -0.14), ncol=3, columnspacing=1.2, handlelength=1.6)
+    ax.legend(loc="upper left", bbox_to_anchor=(0, -0.14), ncol=2, columnspacing=1.2, handlelength=1.6)
     _title(ax, "Crashes covered when complaints are handled by score vs. by arrival order",
            f"{int(summary['test_complaints']):,} complaints after the training period; crashes within 7 nights of the report.")
     return _save(fig, path)

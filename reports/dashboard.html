@@ -43,15 +43,10 @@
   .go:hover { background: var(--green-dark); box-shadow: inset 0 0 0 2px var(--green-dark), inset 0 0 0 4px rgba(255, 255, 255, 0.85); }
   .go[disabled] { opacity: 0.7; cursor: progress; }
 
-  .head { display: flex; flex-direction: column; gap: 6px; }
   .note { color: var(--curb); font-size: 14px; margin: 10px 0 0; max-width: 70ch; }
   .sub { color: var(--curb); margin: 6px 0 14px; max-width: 70ch; }
   .blocks > .block { display: flex; flex-direction: column; }
   .src { color: var(--curb); font-size: 14px; margin: 0; margin-top: auto; padding-top: 14px; }
-  .tabs { display: flex; gap: 18px; }
-  .tabs button { font: inherit; font-size: 15px; color: var(--curb); background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 0 1px; cursor: pointer; }
-  .tabs button:hover { color: var(--asphalt); }
-  .tabs button[aria-pressed="true"] { color: var(--asphalt); font-weight: 600; border-bottom-color: var(--asphalt); }
   .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; color: var(--curb); font-size: 14px; }
   .key i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--c); }
   .key i.sq { width: 10px; height: 10px; }
@@ -140,7 +135,7 @@
   <article>
     <h2>Does an open streetlight complaint raise night risk?</h2>
     <p class="fig" data-k="main">0.96</p>
-    <p>No. The 95% interval runs from <span data-k="main_lo">0.87</span> to <span data-k="main_hi">1.06</span>, and 1.0 means no change.</p>
+    <p>No. The margin of error runs from <span data-k="main_lo">0.87</span> to <span data-k="main_hi">1.06</span>, and 1.0 means no change.</p>
   </article>
   <article>
     <h2>Does ranking complaints beat fixing them in order?</h2>
@@ -164,20 +159,14 @@
 
   <section class="block" aria-labelledby="c2">
     <h2 id="c2">An open complaint shows no measurable effect</h2>
-    <p class="sub">How much the night crash rate changes while a complaint is open, divided by the same change in daytime. Each line is a 95% interval. 1.0 means no effect.</p>
-    <p class="key"><span><i class="dot" style="--c:#2a78d6"></i>Dark lamp</span><span><i class="dot" style="--c:#eb6834"></i>Placebo: something is wrong with the pole, but the lamp still lights the street</span></p>
+    <p class="sub">Night crashes on the same streets, in the same month, with and without an open streetlight report. Daytime crashes are the baseline. 1.0 means no difference, below 1.0 fewer crashes, above 1.0 more. The dot is our estimate and the line is its margin of error (95% interval). Both lines include 1.0, so no difference is found.</p>
+    <p class="key"><span><i class="dot" style="--c:#2a78d6"></i>Lamp reported dark: out, dim, flickering or missing</span><span><i class="dot" style="--c:#eb6834"></i>Lamp still works: the pole has another problem, like an open cover or a light left on by day. A check that should show nothing</span></p>
     <div class="chart" id="forest"><img src="figures/02_effect_forest.png" width="2495" height="1327" alt="Forest plot: every variant's interval includes 1.0."></div>
-    <p class="src">Data: <a href="tables/02_effects.csv">02_effects.csv</a></p>
+    <p class="src">Data: <a href="tables/02_effects.csv">02_effects.csv</a>. The other versions of the analysis agree and are in the table under "Numbers behind the charts".</p>
   </section>
 
   <section class="block" aria-labelledby="c3">
-    <div class="head">
-      <h2 id="c3">No jump when a lamp is reported</h2>
-      <div class="tabs" role="group" aria-label="Complaint type" id="es-pick">
-        <button type="button" aria-pressed="true" data-kind="dark">Dark lamp</button>
-        <button type="button" aria-pressed="false" data-kind="placebo">Placebo</button>
-      </div>
-    </div>
+    <h2 id="c3">No jump when a lamp is reported</h2>
     <p class="sub">Crash rate near a complaint in the 28 nights before and after it was reported, as a 7-night average. 1.0 is the usual level, the average of nights -28 to -8.</p>
     <div class="chart" id="event"><img src="figures/03_event_study_dark.png" width="1401" height="829" alt="Event study: night and day crash rates stay near 1.0 before and after the report."></div>
     <p class="note" id="es-note">Night against day, week before the report: 1.05 (0.97 to 1.13). Week after: 1.04 (0.96 to 1.12).</p>
@@ -187,26 +176,12 @@
   <section class="block" aria-labelledby="c4">
     <h2 id="c4">Ranking by score beats arrival order</h2>
     <p class="sub">If crews handle the top-ranked complaints first, what share of the next week's nearby night crashes do they reach? Tested on <span data-k="test_n">57,245</span> complaints from 2025 on.</p>
-    <p class="key"><span><i style="--c:#2a78d6"></i>Priority score</span><span><i style="--c:#898781"></i>Arrival order</span><span><i style="--c:#c3c2b7"></i>Perfect ranking</span></p>
+    <p class="key"><span><i style="--c:#2a78d6"></i>Priority score</span><span><i style="--c:#898781"></i>Arrival order</span></p>
     <div class="chart" id="curve"><img src="figures/04_score_vs_arrival.png" width="1403" height="993" alt="Crashes reached against complaints handled: the score line rises far above arrival order."></div>
     <p class="src">Data: <a href="tables/04_score_curve.csv">04_score_curve.csv</a>, <a href="tables/04_score_summary.json">04_score_summary.json</a></p>
   </section>
 
-  <section class="block" aria-labelledby="c5">
-    <div class="head">
-      <h2 id="c5">The score already holds most of the signal</h2>
-      <div class="tabs" role="group" aria-label="Prediction target" id="ml-pick">
-        <button type="button" aria-pressed="true" data-target="ped">Pedestrian crash</button>
-        <button type="button" aria-pressed="false" data-target="any">Any crash</button>
-      </div>
-    </div>
-    <p class="sub">Lift: how many times more often than the average complaint a top 10% complaint is followed by a night crash nearby within 7 nights. The dashed line, 1.0, is chance. Tested on 2025 onward.</p>
-    <div class="chart" id="models"><img src="figures/05_models.png" width="1428" height="732" alt="Top 10% lift: logistic regression 3.3, gradient-boosted trees 3.3, priority score 3.1, last year's count 2.3."></div>
-    <p class="note" id="ml-note">For pedestrian crashes the best model reaches 3.3 against 3.1 for the priority score.</p>
-    <p class="src">Data: <a href="tables/05_ml_metrics.csv">05_ml_metrics.csv</a>, <a href="tables/05_ml_metrics_any_crash.csv">05_ml_metrics_any_crash.csv</a></p>
-  </section>
-
-  <section class="block" aria-labelledby="c6">
+  <section class="block wide" aria-labelledby="c6">
     <h2 id="c6">Spark jobs: 5 minutes on Docker, 43 on Dataproc</h2>
     <ol class="route" aria-label="What the pipeline builds, in order">
       <li><b><span data-k="raw_mb">788 MB</span> of CSV</b><span data-k="col_rows_m">2.3M</span> crashes, <span data-k="com_rows_k">313k</span> complaints</li>
@@ -216,7 +191,7 @@
       <li><b>MLlib</b>two classifiers</li>
     </ol>
     <p class="sub">Seconds for each of the seven jobs after the download, on the full data. The two runs differ in set-up as well as hardware, so this compares two set-ups, not two platforms. The differences are listed under Pipeline, Hive and tests below.</p>
-    <p class="key"><span><i class="sq" style="--c:#0c6b4a"></i>Docker cluster, 2 workers</span><span><i class="sq" style="--c:#7d858c"></i>NYU Dataproc</span></p>
+    <p class="key"><span><i class="sq" style="--c:#0c6b4a"></i>Docker cluster, 2 workers: 306 s in total</span><span><i class="sq" style="--c:#7d858c"></i>NYU Dataproc: 2,586 s in total</span></p>
     <div class="chart" id="times"><p>Jobs 2 to 8: 306 s on the Docker cluster, 2,586 s on Dataproc.</p></div>
     <p class="src">Data: <a href="tables/00_pipeline_summary.json">00_pipeline_summary.json</a>; job times from the report's run table</p>
   </section>
@@ -381,17 +356,6 @@ function fill(id, rows, cols) {
   }
 }
 
-// Wire a segmented control: clicking a button marks it pressed and redraws with its data value.
-function segmented(id, key, draw) {
-  const buttons = [...$(id).querySelectorAll("button")];
-  for (const b of buttons) {
-    b.addEventListener("click", () => {
-      for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
-      draw(b.dataset[key]);
-    });
-  }
-}
-
 function mount(id, chart, label) {
   chart.setAttribute("role", "img");
   chart.setAttribute("aria-label", label);
@@ -487,31 +451,27 @@ if (d3 && Plot) {
     const main = e.find((r) => r.label.startsWith("Main"));
     if (main) put({ main: f2(main.ratio), main_lo: f2(main.ratio_lo), main_hi: f2(main.ratio_hi) });
     const kind = (d) => (d.kind === "placebo" ? "Placebo (lamp works)" : "Dark lamp");
-    const SHORT = {
-      "Main: closed-date window, 7-cell footprint": "Main estimate", "Fixed 7-day window": "7-day window",
-      "Closed-date window capped at 30 days": "Window capped at 30 days", "Same cell only (no neighbours)": "Own cell only",
-      "Coarser cell (resolution 9)": "Coarser cells", "Excluding 30 min around sunrise/sunset": "Twilight left out",
-      "Outcome: any injury crash": "Any injury crash", "Outcome: all crashes": "All crashes",
-      "Placebo complaints (lamp still works)": "Placebo", "Placebo, fixed 7-day window": "Placebo, 7-day window",
-    };
-    for (const d of e) d.short = SHORT[d.label] ?? d.label;
-    const rowsY = [...e.filter((d) => d.kind !== "placebo").map((d) => d.short), " ", ...e.filter((d) => d.kind === "placebo").map((d) => d.short)];
+    // The chart shows only the main estimate and its placebo; the other variants stay in the table.
+    const SHORT = { "Main: closed-date window, 7-cell footprint": "Lamp reported dark", "Placebo complaints (lamp still works)": "Lamp still works" };
+    const shown = e.filter((d) => SHORT[d.label]);
+    for (const d of shown) d.short = SHORT[d.label];
+    const rowsY = shown.map((d) => d.short);
     mount("forest", Plot.plot({
-      width: W("forest"), height: 70 + 28 * rowsY.length, marginLeft: 170, marginRight: 16, marginBottom: 42, style: STYLE,
+      width: W("forest"), height: 90 + 28 * rowsY.length, marginLeft: 170, marginRight: 16, marginBottom: 42, style: STYLE,
       x: { domain: [0.7, 1.35], label: "Ratio (1.0 = no effect)", labelAnchor: "center", labelArrow: "none", grid: true },
       y: { domain: rowsY, label: null, tickSize: 0 },
       color: { domain: ["Dark lamp", "Placebo (lamp works)"], range: [C.blue, C.orange] },
       marks: [
         Plot.ruleX([1], { stroke: C.ink2, strokeDasharray: "6,4" }),
-        Plot.ruleY(e, { y: "short", x1: "ratio_lo", x2: "ratio_hi", stroke: kind, strokeWidth: 2 }),
-        Plot.dot(e, { y: "short", x: "ratio", fill: kind, r: 4.5, stroke: "#ffffff", strokeWidth: 2 }),
-        Plot.tip(e, Plot.pointerY({
+        Plot.ruleY(shown, { y: "short", x1: "ratio_lo", x2: "ratio_hi", stroke: kind, strokeWidth: 2 }),
+        Plot.dot(shown, { y: "short", x: "ratio", fill: kind, r: 4.5, stroke: "#ffffff", strokeWidth: 2 }),
+        Plot.text(shown, { y: "short", x: "ratio", text: (d) => f2(d.ratio), dy: -13, fill: C.ink, stroke: "#ffffff", strokeWidth: 3 }),
+        Plot.tip(shown, Plot.pointerY({
           y: "short", x: "ratio",
-          title: (d) => `${d.label}\n${f2(d.ratio)} (95% interval ${f2(d.ratio_lo)} to ${f2(d.ratio_hi)})\n${int(d.night_crashes_outage)} night crashes during outages`,
+          title: (d) => `${d.short}\n${f2(d.ratio)} (margin of error ${f2(d.ratio_lo)} to ${f2(d.ratio_hi)})\n${int(d.night_crashes_outage)} night crashes during outages`,
         })),
       ],
-    }), "Dot plot of effect estimates with 95% intervals; all include 1.0.");
-    for (const t of $("forest").querySelectorAll("text")) if (t.textContent === "Main estimate") t.style.fontWeight = 700;
+    }), "Dot plot of two estimates with 95% intervals; both include 1.0.");
     fill("effects", e, [
       ["Analysis", (r) => r.label],
       ["Ratio", (r) => f2(r.ratio), true],
@@ -573,7 +533,7 @@ if (d3 && Plot) {
         ],
       }), `Event study for ${kind} complaints: night and day crash rates stay near 1.0 around the report.`);
       $("es-note").textContent = `Night against day, week before the report: ${week(kind, -7, -1)}. Week after: ${week(kind, 0, 6)}.` +
-        (kind === "dark" ? " Both include 1.0. The small rise before night 0 fits lamps going out some nights before anyone reports them." : " A placebo complaint should show nothing.");
+        " Both include 1.0. The small rise before night 0 fits lamps going out some nights before anyone reports them.";
     };
     // night-to-day rate ratio for a week, against nights -28 to -8, with a 95% interval (as in the report)
     const week = (kind, a, b) => {
@@ -586,7 +546,6 @@ if (d3 && Plot) {
       return `${f2(rr)} (${f2(rr * Math.exp(-1.96 * se))} to ${f2(rr * Math.exp(1.96 * se))})`;
     };
     draw("dark");
-    segmented("es-pick", "kind", draw);
   });
 
   // 4. Score vs arrival
@@ -601,7 +560,7 @@ if (d3 && Plot) {
       ["By score", (k) => pct(s[`score_top${k}`]), true],
       ["By arrival", (k) => pct(s[`arrival_top${k}`]), true],
     ]);
-    const SERIES = [["Priority score", "score"], ["Arrival order", "arrival"], ["Perfect ranking", "perfect"]];
+    const SERIES = [["Priority score", "score"], ["Arrival order", "arrival"]];
     const long = curve.flatMap((d) => SERIES.map(([name, key]) => ({ share: d.top_share * 100, name, value: d[key] * 100 })));
     const marks10 = [
       { share: 10, value: s.score_top10 * 100, label: `${pct(s.score_top10)} by score` },
@@ -611,7 +570,7 @@ if (d3 && Plot) {
       width: W("curve"), height: 330, marginLeft: 44, marginBottom: 42, style: STYLE,
       x: { domain: [0, 100], label: "Complaints handled first (%)", labelAnchor: "center", labelArrow: "none" },
       y: { domain: [0, 100], label: "Crashes reached (%)", grid: true, labelArrow: "none" },
-      color: { domain: SERIES.map(([n]) => n), range: [C.blue, C.muted, C.axis] },
+      color: { domain: SERIES.map(([n]) => n), range: [C.blue, C.muted] },
       marks: [
         Plot.ruleY([0], { stroke: C.axis }),
         Plot.line(long, { x: "share", y: "value", stroke: "name", strokeWidth: 2 }),
@@ -620,13 +579,13 @@ if (d3 && Plot) {
         Plot.ruleX(curve, Plot.pointerX({ x: (d) => d.top_share * 100, stroke: C.ink2, strokeOpacity: 0.4 })),
         Plot.tip(curve, Plot.pointerX({
           x: (d) => d.top_share * 100, y: (d) => d.score * 100,
-          title: (d) => `First ${Math.round(d.top_share * 100)}% of complaints\nBy score: ${pct(d.score)}\nBy arrival: ${pct(d.arrival)}\nPerfect ranking: ${pct(d.perfect)}`,
+          title: (d) => `First ${Math.round(d.top_share * 100)}% of complaints\nBy score: ${pct(d.score)}\nBy arrival: ${pct(d.arrival)}`,
         })),
       ],
-    }), "Crashes reached against complaints handled first, by score, arrival order and a perfect ranking.");
+    }), "Crashes reached against complaints handled first, by score and by arrival order.");
   });
 
-  // 5. Classifier, with a target toggle
+  // 5. Classifier metrics: table only
   run(async () => {
     const [ped, any] = await Promise.all([d3.csv("tables/05_ml_metrics.csv", d3.autoType), d3.csv("tables/05_ml_metrics_any_crash.csv", d3.autoType)]);
     const name = (d) => MODEL[d.model] || d.model;
@@ -635,31 +594,6 @@ if (d3 && Plot) {
       ["Top 10% lift", (r) => f2(r.top10_lift), true], ["ROC AUC", (r) => f2(r.auc_roc), true],
       ["PR AUC", (r) => r.auc_pr.toFixed(3), true], ["Base rate", (r) => `${(r.base_rate * 100).toFixed(1)}%`, true],
     ]);
-    const xmax = Math.ceil(d3.max([...ped, ...any], (d) => d.top10_lift)) + 0.5;
-    const draw = (target) => {
-      const m = [...(target === "any" ? any : ped)].sort((a, b) => b.top10_lift - a.top10_lift);
-      mount("models", Plot.plot({
-        width: W("models"), height: 250, marginLeft: 150, marginRight: 40, marginBottom: 42, style: STYLE,
-        x: { domain: [0, xmax], label: "Top 10% lift", labelAnchor: "center", labelArrow: "none", grid: true },
-        y: { domain: m.map(name), label: null, tickSize: 0, padding: 0.45 },
-        marks: [
-          Plot.barX(m, { y: name, x: "top10_lift", fill: C.blue, rx2: 4 }),
-          Plot.ruleX([1], { stroke: C.ink2, strokeDasharray: "6,4" }),
-          Plot.text(m, { y: name, x: "top10_lift", text: (d) => d.top10_lift.toFixed(1), dx: 6, textAnchor: "start", fill: C.ink }),
-          Plot.tip(m, Plot.pointerY({
-            y: name, x: "top10_lift",
-            title: (d) => `${name(d)}\nTop 10% lift ${f2(d.top10_lift)}\nROC AUC ${f2(d.auc_roc)}, PR AUC ${d.auc_pr.toFixed(3)}\nBase rate ${(d.base_rate * 100).toFixed(1)}%`,
-          })),
-        ],
-      }), `Top 10% lift by model for ${target === "any" ? "any night crash" : "night pedestrian crash"}.`);
-      const best = d3.max(m.filter((d) => !d.model.startsWith("priority") && !d.model.startsWith("trailing")), (d) => d.top10_lift);
-      const score = m.find((d) => d.model === "priority_score_baseline")?.top10_lift;
-      $("ml-note").textContent = target === "any"
-        ? `For any night crash the best model reaches ${best.toFixed(1)} against ${score.toFixed(1)} for the priority score: a clearer gain on this wider target.`
-        : `For pedestrian crashes the best model reaches ${best.toFixed(1)} against ${score.toFixed(1)} for the priority score. The boosted trees moved by about 0.15 between runs, so read one decimal.`;
-    };
-    draw("ped");
-    segmented("ml-pick", "target", draw);
   });
 
   // 6. Stage times, from the report's run table (stage 8 does not see the run times)
@@ -668,7 +602,7 @@ if (d3 && Plot) {
     const long = TIMES.flatMap(([stage, docker, dataproc]) => [
       { stage, platform: "Docker cluster", s: docker }, { stage, platform: "Dataproc", s: dataproc }]);
     mount("times", Plot.plot({
-      width: W("times"), height: 280, marginLeft: 70, marginRight: 40, marginBottom: 42, style: STYLE,
+      width: Math.max(320, $("times").clientWidth), height: 280, marginLeft: 70, marginRight: 40, marginBottom: 42, style: STYLE,
       fy: { domain: TIMES.map((t) => t[0]), label: null },
       y: { domain: ["Docker cluster", "Dataproc"], axis: null, padding: 0.15 },
       x: { label: "Seconds", labelAnchor: "center", labelArrow: "none", grid: true },
