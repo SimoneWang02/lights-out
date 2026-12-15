@@ -188,10 +188,10 @@
 
   <section class="block" aria-labelledby="c2">
     <h3 id="c2">An open complaint shows no measurable effect</h3>
-    <p class="sub">Night crashes on the same streets, in the same month, with and without an open streetlight report. Daytime crashes are the baseline. 1.0 means no difference, below 1.0 fewer crashes, above 1.0 more. The dot is our estimate and the line is its margin of error (95% interval). Both lines include 1.0, so no difference is found.</p>
+    <p class="sub">Night crashes on the same streets, in the same month, with and without an open streetlight report. Daytime crashes are the baseline. 1.0 means no difference, below 1.0 fewer crashes, above 1.0 more. The dot is our estimate and the line is its margin of error (95% interval). Each row is one way of running the analysis, and every line includes 1.0, so no difference is found.</p>
     <p class="key"><span><i class="dot" style="--c:#2a78d6"></i>Lamp reported dark: out, dim, flickering or missing</span><span><i class="dot" style="--c:#eb6834"></i>Lamp still works: the pole has another problem, like an open cover or a light left on by day. A check that should show nothing</span></p>
     <div class="chart" id="forest"><img src="figures/02_effect_forest.png" width="2495" height="1327" alt="Forest plot: every variant's interval includes 1.0."></div>
-    <p class="src">Data: <a href="tables/02_effects.csv">02_effects.csv</a>. The other versions of the analysis agree and are in the table under "Numbers behind the charts".</p>
+    <p class="src">Data: <a href="tables/02_effects.csv">02_effects.csv</a>, also in the table under "Numbers behind the charts". Same chart as figure 4 in the report.</p>
   </section>
 
   <section class="block" aria-labelledby="c3">
@@ -490,31 +490,30 @@ if (d3 && Plot) {
   // 2. Effect estimates, with their table
   run(async () => {
     const e = await d3.csv("tables/02_effects.csv", d3.autoType);
+    const shown = e.slice(); // same row order as the report's figure 4
     e.sort((a, b) => (a.kind === "placebo") - (b.kind === "placebo"));
     const main = e.find((r) => r.label.startsWith("Main"));
     if (main) put({ main: f2(main.ratio), main_lo: f2(main.ratio_lo), main_hi: f2(main.ratio_hi) });
     const kind = (d) => (d.kind === "placebo" ? "Placebo (lamp works)" : "Dark lamp");
-    // The chart shows only the main estimate and its placebo; the other variants stay in the table.
-    const SHORT = { "Main: closed-date window, 7-cell footprint": "Lamp reported dark", "Placebo complaints (lamp still works)": "Lamp still works" };
-    const shown = e.filter((d) => SHORT[d.label]);
-    for (const d of shown) d.short = SHORT[d.label];
-    const rowsY = shown.map((d) => d.short);
+    const rowsY = shown.map((d) => d.label);
+    const narrow = W("forest") < 480;
     mount("forest", Plot.plot({
-      width: W("forest"), height: 90 + 28 * rowsY.length, marginLeft: 170, marginRight: 16, marginBottom: 42, style: STYLE,
+      width: W("forest"), height: 70 + 34 * rowsY.length, marginLeft: narrow ? 140 : 250, marginRight: 16, marginBottom: 42, style: STYLE,
       x: { domain: [0.7, 1.35], label: "Ratio (1.0 = no effect)", labelAnchor: "center", labelArrow: "none", grid: true },
       y: { domain: rowsY, label: null, tickSize: 0 },
       color: { domain: ["Dark lamp", "Placebo (lamp works)"], range: [C.blue, C.orange] },
       marks: [
+        Plot.axisY({ tickSize: 0, lineWidth: narrow ? 11 : 22 }),
         Plot.ruleX([1], { stroke: C.ink2, strokeDasharray: "6,4" }),
-        Plot.ruleY(shown, { y: "short", x1: "ratio_lo", x2: "ratio_hi", stroke: kind, strokeWidth: 2 }),
-        Plot.dot(shown, { y: "short", x: "ratio", fill: kind, r: 4.5, stroke: "#ffffff", strokeWidth: 2 }),
-        Plot.text(shown, { y: "short", x: "ratio", text: (d) => f2(d.ratio), dy: -13, fill: C.ink, stroke: "#ffffff", strokeWidth: 3 }),
+        Plot.ruleY(shown, { y: "label", x1: "ratio_lo", x2: "ratio_hi", stroke: kind, strokeWidth: 2 }),
+        Plot.dot(shown, { y: "label", x: "ratio", fill: kind, r: 4.5, stroke: "#ffffff", strokeWidth: 2 }),
+        Plot.text(shown, { y: "label", x: "ratio", text: (d) => f2(d.ratio), dy: -13, fill: C.ink, stroke: "#ffffff", strokeWidth: 3 }),
         Plot.tip(shown, Plot.pointerY({
-          y: "short", x: "ratio",
-          title: (d) => `${d.short}\n${f2(d.ratio)} (margin of error ${f2(d.ratio_lo)} to ${f2(d.ratio_hi)})\n${int(d.night_crashes_outage)} night crashes during outages`,
+          y: "label", x: "ratio",
+          title: (d) => `${d.label}\n${f2(d.ratio)} (margin of error ${f2(d.ratio_lo)} to ${f2(d.ratio_hi)})\n${int(d.night_crashes_outage)} night crashes during outages`,
         })),
       ],
-    }), "Dot plot of two estimates with 95% intervals; both include 1.0.");
+    }), "Dot plot of ten estimates with 95% intervals; every interval includes 1.0.");
     fill("effects", e, [
       ["Analysis", (r) => r.label],
       ["Ratio", (r) => f2(r.ratio), true],
