@@ -87,7 +87,8 @@ if __name__ == "__main__":
         )
         cells = scores.merge(nights, on="cell", how="left").fillna({"outage_nights": 0.0})
         cells["expected"] = cells["score"] * cells["outage_nights"] / 365.0
-        viz.build_map(cells, ranked, reports / "map.html")
+        viz.build_map(cells, ranked, reports / "map.html",
+                      capture=summary.iloc[0].to_dict() if summary is not None else None)
         viz.dump_table(ranked.drop(columns=["cell"]).head(500), tab / "06_open_complaints_top500.csv")
         viz.dump_table(cells.sort_values("expected", ascending=False).head(500), tab / "06_cells_top500.csv")
 
