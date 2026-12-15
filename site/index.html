@@ -4,23 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lights Out: streetlight outages and nighttime pedestrian crashes in NYC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
-  html, body { margin: 0; height: 100%; font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; color: #0b0b0b; background: #fcfcfb; }
-  body { display: flex; flex-direction: column; }
-  header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid rgba(11,11,11,0.1); }
-  h1 { font-size: 17px; margin: 0; }
-  a { color: #1d4ed8; }
-  iframe { flex: 1; width: 100%; border: 0; }
+  /* same colours and font as reports/dashboard.html, so the two pages read as one site */
+  :root { --asphalt: #1d2125; --curb: #5a6169; --rule: #d9dde1; --green: #0c6b4a; --green-dark: #0a573c; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; color: var(--asphalt); background: #fff;
+         font: 16px/1.5 "Overpass", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--rule); }
+  h1 { margin: 0; background: var(--green); color: #fff; font-size: 22px; font-weight: 800; line-height: 1; white-space: nowrap;
+       padding: 10px 14px 7px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--green), inset 0 0 0 4px #fff; }
+  .lede { margin: 0; flex: 1 1 30ch; color: var(--curb); font-size: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; font-weight: 600; }
+  a { color: var(--green); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  nav [aria-current] { border-bottom: 2px solid var(--asphalt); }
+  .go { color: #fff; background: var(--green); border-radius: 6px; padding: 8px 14px 6px; text-decoration: none; white-space: nowrap; }
+  .go:hover { background: var(--green-dark); }
+  object { flex: 1; width: 100%; min-height: 0; border: 0; }
+  .fallback { margin: 0; padding: 24px 20px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Lights Out</h1>
-  <a href="report.pdf">Report (PDF)</a>
-  <a href="reports/map.html">Interactive map</a>
-  <a href="https://github.com/SimoneWang02/lights-out">Code</a>
+  <p class="lede">Streetlight outages and night pedestrian crashes in New York City. Final report for CS-GY 6513 Big Data, Fall 2026.</p>
+  <nav aria-label="Project links">
+    <span aria-current="page">Report</span>
+    <a href="reports/dashboard.html">Dashboard</a>
+    <a href="reports/map.html">Interactive map</a>
+    <a href="https://github.com/SimoneWang02/lights-out">Code</a>
+    <a class="go" href="report.pdf" download="lights-out-report.pdf">Download PDF</a>
+  </nav>
 </header>
-<!-- phones often won't render a PDF inside a page; the Report link above opens it directly -->
-<iframe src="report.pdf" title="Lights Out project report"></iframe>
+<!-- a browser that cannot show a PDF inside a page (many phones) shows the paragraph instead -->
+<object data="report.pdf" type="application/pdf" aria-label="Lights Out project report">
+  <p class="fallback">This browser cannot show the report inside the page. <a href="report.pdf">Open the report (PDF)</a>.</p>
+</object>
 </body>
 </html>

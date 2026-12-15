@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lights Out: dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+  :root {
+    --asphalt: #1d2125; --curb: #5a6169; --street: #e3e6e9; --block: #ffffff; --rule: #d9dde1;
+    --green: #0c6b4a; --green-dark: #0a573c;
+    --font: "Overpass", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--street); color: var(--asphalt); font: 16px/1.5 var(--font); }
+  a { color: var(--green); text-underline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  h2 { font-size: 20px; font-weight: 800; line-height: 1.25; margin: 0; }
+  .city { max-width: 1320px; margin: 0 auto; padding: 8px; display: grid; gap: 8px; }
+  .block { background: var(--block); padding: 20px 24px; min-width: 0; }
+  .blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .wide { grid-column: 1 / -1; }
+
+  /* the one loud element: a NYC street-name sign */
+  .top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 28px; align-items: center; }
+  .plate { margin: 0; display: inline-block; background: var(--green); color: #fff; font-size: 31px; font-weight: 800; line-height: 1;
+           padding: 12px 18px 8px; border-radius: 7px; box-shadow: inset 0 0 0 3px var(--green), inset 0 0 0 5px #fff; white-space: nowrap; justify-self: start; }
+  .lede { margin: 0; max-width: 62ch; }
+  .lede span { display: block; color: var(--curb); font-size: 14px; }
+  .top nav { display: flex; gap: 20px; font-weight: 600; }
+
+  .answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 20px; padding-bottom: 20px; }
+  .answers article { padding: 0 24px; border-left: 1px solid var(--rule); }
+  .answers article:first-child { padding-left: 0; border-left: 0; }
+  .answers h2 { font-size: 16px; font-weight: 600; line-height: 1.35; min-height: 2.7em; }
+  .answers .fig { color: var(--asphalt); font-size: 31px; font-weight: 800; line-height: 1.1; margin: 10px 0 6px; white-space: nowrap; }
+  .answers p { margin: 0; color: var(--curb); font-size: 14px; }
+
+  .go { flex: none; font: inherit; font-weight: 600; color: #fff; background: var(--green); border: 0; border-radius: 7px; cursor: pointer;
+        padding: 11px 18px 9px; box-shadow: inset 0 0 0 2px var(--green), inset 0 0 0 4px rgba(255, 255, 255, 0.85); }
+  .go:hover { background: var(--green-dark); box-shadow: inset 0 0 0 2px var(--green-dark), inset 0 0 0 4px rgba(255, 255, 255, 0.85); }
+  .go[disabled] { opacity: 0.7; cursor: progress; }
+
+  .head { display: flex; flex-direction: column; gap: 6px; }
+  .note { color: var(--curb); font-size: 14px; margin: 10px 0 0; max-width: 70ch; }
+  .sub { color: var(--curb); margin: 6px 0 14px; max-width: 70ch; }
+  .blocks > .block { display: flex; flex-direction: column; }
+  .src { color: var(--curb); font-size: 14px; margin: 0; margin-top: auto; padding-top: 14px; }
+  .tabs { display: flex; gap: 18px; }
+  .tabs button { font: inherit; font-size: 15px; color: var(--curb); background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 0 1px; cursor: pointer; }
+  .tabs button:hover { color: var(--asphalt); }
+  .tabs button[aria-pressed="true"] { color: var(--asphalt); font-weight: 600; border-bottom-color: var(--asphalt); }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; color: var(--curb); font-size: 14px; }
+  .key i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  .key i.sq { width: 10px; height: 10px; }
+  .key i.dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chart { min-height: 120px; }
+  .chart img, .shot { display: block; max-width: 100%; height: auto; }
+  .chart svg { display: block; max-width: 100%; height: auto; font-family: var(--font); font-variant-numeric: tabular-nums; }
+
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .mapbox { position: relative; }
+  .crop { position: relative; overflow: hidden; aspect-ratio: 1; border: 1px solid var(--rule); }
+  .crop img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .mapbox .go { position: absolute; left: 16px; bottom: 16px; white-space: nowrap; }
+  .maplegend { position: absolute; right: 10px; top: 10px; margin: 0; padding: 8px 10px; background: #fff; border: 1px solid var(--rule); font-size: 14px; display: grid; gap: 4px; }
+  .maplegend i { display: inline-block; vertical-align: middle; margin-right: 8px; }
+  /* the same colours as the map: blue blocks for the score, orange dots by rank */
+  .maplegend .ramp { width: 48px; height: 10px; background: linear-gradient(90deg, #9ec5f4, #6da7ec, #3987e5, #256abf, #184f95, #0d366b); }
+  .maplegend .rank { width: 48px; height: 10px; background: linear-gradient(90deg, #6f2b0e 0 33.3%, #c4501f 33.3% 66.7%, #f1936f 66.7%); }
+  .mapbox iframe { display: block; width: 100%; height: 560px; border: 0; }
+
+  .route { list-style: none; margin: 6px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: 14px; color: var(--curb); }
+  .route li { position: relative; padding: 22px 12px 0 0; }
+  .route li b { display: block; color: var(--asphalt); font-size: 15px; }
+  .route li::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 3px; background: var(--green); }
+  .route li:last-child::before { right: auto; width: 8px; }
+  .route li::after { content: ""; position: absolute; left: 0; top: 0; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--green); box-sizing: border-box; }
+
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 14px; }
+  caption { text-align: left; color: var(--curb); padding-bottom: 6px; }
+  th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--curb); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th.num { white-space: normal; }
+  #open td:nth-child(2) { min-width: 9em; }
+
+  .more { padding: 0; }
+  .more details + details { border-top: 1px solid var(--rule); }
+  .more summary { list-style: none; cursor: pointer; padding: 14px 24px; font-weight: 600; }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::before { content: "+"; display: inline-block; width: 1.3em; color: var(--green); font-weight: 800; }
+  .more details[open] summary::before { content: "\2212"; }
+  .more details > div { padding: 0 24px 18px; max-width: 920px; }
+  .more li { margin-bottom: 4px; }
+  .more table { margin: 4px 0 14px; }
+  pre { background: #f2f4f5; padding: 12px 14px; overflow-x: auto; font-size: 14px; }
+  #offline { margin: 0; color: var(--curb); font-size: 14px; }
+
+  @media (max-width: 900px) {
+    .blocks, .split { grid-template-columns: minmax(0, 1fr); }
+    .top { grid-template-columns: minmax(0, 1fr); }
+    .answers { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .answers article, .answers article:first-child { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--rule); }
+    .answers article:first-child { padding-top: 0; border-top: 0; }
+    .answers h2 { min-height: 0; }
+    .route { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .route li { padding: 0 0 0 26px; }
+    .route li::before, .route li:last-child::before { left: 5px; right: auto; top: 13px; bottom: -10px; width: 3px; height: auto; }
+    .route li:last-child::before { display: none; }
+    .mapbox iframe { height: 420px; }
+    .block { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="city">
+<header class="block top">
+  <h1 class="plate">Lights Out</h1>
+  <p class="lede">Streetlight outages and night pedestrian crashes in New York City, 2020 to 2026.
+    <span>CS-GY 6513 Big Data, Fall 2026: Yiyuchen Hu, Steven Kang, Simone Wang. Data: NYC Open Data as extracted on <time data-k="extract" datetime="2026-11-17">2026-11-17</time>, the same snapshot as the report.</span></p>
+  <nav aria-label="Project links">
+    <a href="https://simonewang02.github.io/lights-out/report.pdf">Report</a>
+    <a href="map.html">Map</a>
+    <a href="https://github.com/SimoneWang02/lights-out">Code</a>
+  </nav>
+</header>
+
+<p class="block" id="offline" hidden>Charts are showing as the report's images: this page reads CSV files, which browsers block when it is opened from disk. Open it on the live site, or run <code>python -m http.server 8000 --directory reports</code>.</p>
+
+<section class="block answers" aria-label="Answers to the project questions">
+  <article>
+    <h2>Is it the dark that drives evening crashes?</h2>
+    <p class="fig"><span data-k="dark_ratio">1.9</span> times</p>
+    <p>Yes. From 17:00 to 19:00 there are <span data-k="ev_w">521</span> pedestrian crashes per 100 days in the dark months against <span data-k="ev_s">270</span> in the light ones. At midday the gap is small: <span data-k="mid_w">237</span> against <span data-k="mid_s">210</span>.</p>
+  </article>
+  <article>
+    <h2>Does an open streetlight complaint raise night risk?</h2>
+    <p class="fig" data-k="main">0.96</p>
+    <p>No. The 95% interval runs from <span data-k="main_lo">0.87</span> to <span data-k="main_hi">1.06</span>, and 1.0 means no change.</p>
+  </article>
+  <article>
+    <h2>Does ranking complaints beat fixing them in order?</h2>
+    <p class="fig"><span data-k="s10">31%</span> vs <span data-k="a10">9%</span></p>
+    <p>Yes. Fixing the top 10% by score first reaches <span data-k="s10">31%</span> of the next week's nearby night crashes. Arrival order reaches <span data-k="a10">9%</span>.</p>
+  </article>
+  <article>
+    <h2>Would the method catch a real effect?</h2>
+    <p class="fig" data-k="pl">1.44</p>
+    <p>Yes. We planted an effect of 1.5 on top of the real <span data-k="main">0.96</span>, so <span data-k="pl_exp">1.44</span> was expected. It found <span data-k="pl">1.44</span> (<span data-k="pl_lo">1.30</span> to <span data-k="pl_hi">1.58</span>).</p>
+  </article>
+</section>
+
+<div class="blocks">
+  <section class="block" aria-labelledby="c1">
+    <h2 id="c1">Evening crashes follow the dark</h2>
+    <p class="sub">Pedestrian crashes per 100 days by hour and month. The black lines are sunrise and sunset.</p>
+    <div class="chart" id="heatmap"><img src="figures/01_hour_month_heatmap.png" width="1350" height="932" alt="Heatmap of pedestrian crashes by hour and month; the 17:00 to 19:00 band is highest in winter, after sunset."></div>
+    <p class="src">Data: <a href="tables/01_hour_month_heatmap.csv">01_hour_month_heatmap.csv</a>, <a href="tables/01_sun_by_month.csv">01_sun_by_month.csv</a></p>
+  </section>
+
+  <section class="block" aria-labelledby="c2">
+    <h2 id="c2">An open complaint shows no measurable effect</h2>
+    <p class="sub">How much the night crash rate changes while a complaint is open, divided by the same change in daytime. Each line is a 95% interval. 1.0 means no effect.</p>
+    <p class="key"><span><i class="dot" style="--c:#2a78d6"></i>Dark lamp</span><span><i class="dot" style="--c:#eb6834"></i>Placebo: something is wrong with the pole, but the lamp still lights the street</span></p>
+    <div class="chart" id="forest"><img src="figures/02_effect_forest.png" width="2495" height="1327" alt="Forest plot: every variant's interval includes 1.0."></div>
+    <p class="src">Data: <a href="tables/02_effects.csv">02_effects.csv</a></p>
+  </section>
+
+  <section class="block" aria-labelledby="c3">
+    <div class="head">
+      <h2 id="c3">No jump when a lamp is reported</h2>
+      <div class="tabs" role="group" aria-label="Complaint type" id="es-pick">
+        <button type="button" aria-pressed="true" data-kind="dark">Dark lamp</button>
+        <button type="button" aria-pressed="false" data-kind="placebo">Placebo</button>
+      </div>
+    </div>
+    <p class="sub">Crash rate near a complaint in the 28 nights before and after it was reported, as a 7-night average. 1.0 is the usual level, the average of nights -28 to -8.</p>
+    <div class="chart" id="event"><img src="figures/03_event_study_dark.png" width="1401" height="829" alt="Event study: night and day crash rates stay near 1.0 before and after the report."></div>
+    <p class="note" id="es-note">Night against day, week before the report: 1.05 (0.97 to 1.13). Week after: 1.04 (0.96 to 1.12).</p>
+    <p class="src">Data: <a href="tables/03_event_study.csv">03_event_study.csv</a></p>
+  </section>
+
+  <section class="block" aria-labelledby="c4">
+    <h2 id="c4">Ranking by score beats arrival order</h2>
+    <p class="sub">If crews handle the top-ranked complaints first, what share of the next week's nearby night crashes do they reach? Tested on <span data-k="test_n">57,245</span> complaints from 2025 on.</p>
+    <p class="key"><span><i style="--c:#2a78d6"></i>Priority score</span><span><i style="--c:#898781"></i>Arrival order</span><span><i style="--c:#c3c2b7"></i>Perfect ranking</span></p>
+    <div class="chart" id="curve"><img src="figures/04_score_vs_arrival.png" width="1403" height="993" alt="Crashes reached against complaints handled: the score line rises far above arrival order."></div>
+    <p class="src">Data: <a href="tables/04_score_curve.csv">04_score_curve.csv</a>, <a href="tables/04_score_summary.json">04_score_summary.json</a></p>
+  </section>
+
+  <section class="block" aria-labelledby="c5">
+    <div class="head">
+      <h2 id="c5">The score already holds most of the signal</h2>
+      <div class="tabs" role="group" aria-label="Prediction target" id="ml-pick">
+        <button type="button" aria-pressed="true" data-target="ped">Pedestrian crash</button>
+        <button type="button" aria-pressed="false" data-target="any">Any crash</button>
+      </div>
+    </div>
+    <p class="sub">Lift: how many times more often than the average complaint a top 10% complaint is followed by a night crash nearby within 7 nights. The dashed line, 1.0, is chance. Tested on 2025 onward.</p>
+    <div class="chart" id="models"><img src="figures/05_models.png" width="1428" height="732" alt="Top 10% lift: logistic regression 3.3, gradient-boosted trees 3.3, priority score 3.1, last year's count 2.3."></div>
+    <p class="note" id="ml-note">For pedestrian crashes the best model reaches 3.3 against 3.1 for the priority score.</p>
+    <p class="src">Data: <a href="tables/05_ml_metrics.csv">05_ml_metrics.csv</a>, <a href="tables/05_ml_metrics_any_crash.csv">05_ml_metrics_any_crash.csv</a></p>
+  </section>
+
+  <section class="block" aria-labelledby="c6">
+    <h2 id="c6">Spark jobs: 5 minutes on Docker, 43 on Dataproc</h2>
+    <ol class="route" aria-label="What the pipeline builds, in order">
+      <li><b><span data-k="raw_mb">788 MB</span> of CSV</b><span data-k="col_rows_m">2.3M</span> crashes, <span data-k="com_rows_k">313k</span> complaints</li>
+      <li><b>Parquet</b>on HDFS, or a shared folder in Docker</li>
+      <li><b><span data-k="exp_m">95.5</span>M rows</b>of exposure: cells and nights a complaint covers</li>
+      <li><b>Hive tables</b>with <a href="https://github.com/SimoneWang02/lights-out/blob/main/hive/queries.sql">HiveQL queries</a></li>
+      <li><b>MLlib</b>two classifiers</li>
+    </ol>
+    <p class="sub">Seconds for each of the seven jobs after the download, on the full data. The two runs differ in set-up as well as hardware, so this compares two set-ups, not two platforms. The differences are listed under Pipeline, Hive and tests below.</p>
+    <p class="key"><span><i class="sq" style="--c:#0c6b4a"></i>Docker cluster, 2 workers</span><span><i class="sq" style="--c:#7d858c"></i>NYU Dataproc</span></p>
+    <div class="chart" id="times"><p>Jobs 2 to 8: 306 s on the Docker cluster, 2,586 s on Dataproc.</p></div>
+    <p class="src">Data: <a href="tables/00_pipeline_summary.json">00_pipeline_summary.json</a>; job times from the report's run table</p>
+  </section>
+
+  <section class="block wide" aria-labelledby="c7">
+    <h2 id="c7">Where to send crews first</h2>
+    <p class="sub">The score sends crews where pedestrians are hit at night anyway, which is where a working lamp would matter most if lighting matters at all. Darker cells score higher. Dots are the 400 open complaints with the highest score, darker for a higher rank.</p>
+    <div class="split">
+      <div class="mapbox" id="mapbox">
+        <div class="crop"><img src="figures/06_map_preview.jpg" width="1800" height="1800" alt="Map of New York City: the open complaints with the highest score cluster in Manhattan, the Bronx and central Brooklyn."></div>
+        <p class="maplegend"><span><i class="rank"></i>Open complaint, rank 1 to 400</span><span><i class="ramp"></i>Cell score, low to high</span></p>
+        <button type="button" class="go" id="load-map">Load the interactive map (5 MB)</button>
+      </div>
+      <div class="wrap"><table id="open"><caption>Top 10 places among <span data-k="open_n">6,336</span> dark-lamp complaints open on <span data-k="end">2026-11-12</span>, by score</caption></table></div>
+    </div>
+    <p class="src">Data: <a href="tables/06_open_complaints_top500.csv">06_open_complaints_top500.csv</a>, <a href="tables/06_cells_top500.csv">06_cells_top500.csv</a></p>
+  </section>
+</div>
+
+<div class="block more">
+<details>
+  <summary>Data and cleaning</summary>
+  <div>
+    <div class="wrap"><table>
+      <thead><tr><th>Dataset</th><th class="num">Rows</th><th class="num">Raw CSV</th><th class="num">Used</th><th>Left out</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://data.cityofnewyork.us/Public-Safety/Motor-Vehicle-Collisions-Crashes/h9gi-nx95">NYPD collisions</a></td><td class="num" data-k="col_rows">2,305,982</td><td class="num" data-k="col_mb">602 MB</td><td class="num" data-k="col_used">577,924</td><td><span data-k="col_pre">1,670,926</span> from before <span data-k="start">2020-03-31</span>, <span data-k="col_badxy">46,517</span> with no usable coordinates, <span data-k="col_other">10,615</span> at exactly 00:00 or after the last full night</td></tr>
+        <tr><td><a href="https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2020-to-Present/erm2-nwe9">311 Street Light Condition</a></td><td class="num" data-k="com_rows">313,487</td><td class="num" data-k="com_mb">186 MB</td><td class="num" data-k="com_used">233,657</td><td><span data-k="com_badxy">57,171</span> with no usable coordinates, <span data-k="com_other">22,659</span> of other kinds or after <span data-k="end">2026-11-12</span></td></tr>
+      </tbody>
+    </table></div>
+    <p><span data-k="cbc_pct">14%</span> of dark-lamp complaints are closed before they were created and <span data-k="c1d_pct">34%</span> within a day, so two outage windows run side by side. Raw files: <a href="https://github.com/SimoneWang02/lights-out/releases/tag/data-2026-11-17">release data-2026-11-17</a>.</p>
+  </div>
+</details>
+<details>
+  <summary>Pipeline, Hive and tests</summary>
+  <div>
+    <ul>
+      <li><strong>Jobs:</strong> <a href="https://github.com/SimoneWang02/lights-out/tree/main/jobs">eight PySpark jobs</a>: download, clean, place and time keys, exposure table, effect estimate, priority score, MLlib models, figures and map. Each reads the previous Parquet tables and registers its output as a Hive table.</li>
+      <li><strong>Docker cluster:</strong> Spark 3.5 standalone, a master and two workers with one 2-core, 1.5 GB executor each. A shared folder stands in for HDFS, and Hive uses an embedded Derby metastore.</li>
+      <li><strong>Dataproc:</strong> one full run on Spark 3.5.3 with HDFS and the cluster's Hive metastore, capped at 4 executors. Same results as Docker running the same older code, except the gradient-boosted trees. Slower, but the set-up differed too: each job was a new YARN application on a shared queue, H3 ran on the driver, and it used 200 shuffle partitions against 16.</li>
+      <li><strong>Hive:</strong> seven queries in <a href="https://github.com/SimoneWang02/lights-out/blob/main/hive/queries.sql">hive/queries.sql</a>, with output in <a href="https://github.com/SimoneWang02/lights-out/blob/main/presentation/hive_queries_local.txt">hive_queries_local.txt</a>.</li>
+      <li><strong>Tests:</strong> pytest unit tests, including a synthetic city with a planted effect of 1.5 and confounding by place and season, which the estimator recovers.</li>
+    </ul>
+  </div>
+</details>
+<details>
+  <summary>Method</summary>
+  <div>
+    <ul>
+      <li><strong>Night:</strong> before sunrise or after sunset on that date (astral), New York clock time.</li>
+      <li><strong>Place:</strong> H3 cells at resolution 10, an edge of about 66 m. A complaint covers its cell and the six around it.</li>
+      <li><strong>Outage window:</strong> A runs from created to closed, capped at 90 days. B is a fixed 7 days after the report.</li>
+      <li><strong>Effect:</strong> a Mantel-Haenszel rate ratio of outage vs other hours within each cell and month, at night divided by the same in daytime, with a bootstrap over neighbourhoods for the interval.</li>
+      <li><strong>Score:</strong> night pedestrian crashes in the footprint from April 2020 to 2024, shrunk toward the borough average (gamma-Poisson), tested on 2025 onward.</li>
+      <li><strong>Classifier:</strong> MLlib logistic regression and gradient-boosted trees, predicting a night pedestrian crash in the 7 nights after a report.</li>
+    </ul>
+  </div>
+</details>
+<details>
+  <summary>Proposal vs what was built</summary>
+  <div class="wrap"><table>
+    <thead><tr><th>Part</th><th>Proposed</th><th>Built</th></tr></thead>
+    <tbody>
+      <tr><td>Platform</td><td>NYU Dataproc</td><td>Dataproc for one timed full run; a Docker Spark cluster for development and the demo, since 0.8 GB of CSV finishes in 5 minutes</td></tr>
+      <tr><td>Storage</td><td>HDFS</td><td>HDFS on Dataproc; a shared Parquet folder in Docker</td></tr>
+      <tr><td>Query layer</td><td>Hive</td><td>Hive metastore queried with Spark SQL</td></tr>
+      <tr><td>Machine learning</td><td>MLlib, optional</td><td>Built: logistic regression and gradient-boosted trees</td></tr>
+      <tr><td>Deliverables</td><td>risk change, overlap map, priority score</td><td>all three, plus this dashboard</td></tr>
+    </tbody>
+  </table></div>
+</details>
+<details>
+  <summary>Caveats</summary>
+  <div>
+    <ul>
+      <li>A complaint marks when a lamp was <em>reported</em>, not when it failed, which pulls the estimate toward no effect. A small real effect is not ruled out.</li>
+      <li>The closed date is unreliable, hence the two outage windows.</li>
+      <li>About <span data-k="com_badxy_pct">18%</span> of complaints and <span data-k="col_badxy_pct">7%</span> of crashes have no usable coordinates.</li>
+      <li>Crashes are police-reported only. The event study intervals ignore clustering.</li>
+    </ul>
+  </div>
+</details>
+<details>
+  <summary>Numbers behind the charts</summary>
+  <div>
+    <div class="wrap"><table id="effects"><caption>Effect estimates</caption></table></div>
+    <div class="wrap"><table id="planted"><caption>Planted effect on the real data</caption></table></div>
+    <div class="wrap"><table id="capture"><caption>Crashes reached, by score and by arrival</caption></table></div>
+    <div class="wrap"><table id="metrics"><caption>Classifier, test period</caption></table></div>
+    <p>All files:
+      <a href="tables/00_pipeline_summary.json">pipeline counts</a>,
+      <a href="tables/01_hour_month_heatmap.csv">heatmap</a>,
+      <a href="tables/01_sun_by_month.csv">sun times</a>,
+      <a href="tables/02_effects.csv">effects</a>,
+      <a href="tables/02_planted_real.csv">planted</a>,
+      <a href="tables/03_event_study.csv">event study</a>,
+      <a href="tables/04_score_curve.csv">score curve</a>,
+      <a href="tables/04_score_summary.json">score summary</a>,
+      <a href="tables/05_ml_metrics.csv">metrics</a>,
+      <a href="tables/05_ml_metrics_any_crash.csv">metrics, any crash</a>,
+      <a href="tables/06_cells_top500.csv">top cells</a>,
+      <a href="tables/06_open_complaints_top500.csv">open complaints</a>.</p>
+  </div>
+</details>
+<details>
+  <summary>Reproduce</summary>
+  <div>
+<pre><code>git clone https://github.com/SimoneWang02/lights-out.git && cd lights-out
+uv sync && uv run pytest
+./run_all.sh                                   # all eight jobs, local Spark
+docker compose run --rm --service-ports app ./run_all.sh 2   # Docker cluster
+python -m http.server 8000 --directory reports # this dashboard, locally</code></pre>
+    <p>The findings are fixed to the 2026-11-17 extract, which matches the report. Rerunning the pipeline on new data rewrites the files this page reads, so do that together with an updated report. Details in the <a href="https://github.com/SimoneWang02/lights-out#readme">README</a>.</p>
+  </div>
+</details>
+</div>
+</div>
+
+<script type="module">
+// Every chart starts as the report PNG; the code below swaps in an interactive version once its
+// data loads, and fills the [data-k] numbers from the pipeline's output files.
+const C = { night: "#1f4e9c", day: "#c98a0b", green: "#0c6b4a", grey: "#7d858c", ink: "#1d2125", ink2: "#5a6169", muted: "#898781", axis: "#c3c2b7", blue: "#2a78d6", orange: "#eb6834" };
+const BLUES = ["#ffffff", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const STYLE = { background: "transparent", color: C.ink2, fontSize: "13px" }; // font family comes from CSS
+const $ = (id) => document.getElementById(id);
+const f2 = (x) => (+x).toFixed(2);
+const pct = (x) => `${Math.round(x * 100)}%`;
+const int = (x) => Math.round(+x).toLocaleString("en-US");
+const share = (a, b) => `${Math.round((a / b) * 100)}%`;
+const title = (s) => (s || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+const hhmm = (h) => `${String(h).padStart(2, "0")}:00`;
+// chart width: the card's width, between a phone and 600 px
+const W = (id) => Math.min(600, Math.max(320, $(id).clientWidth || 600));
+
+function put(vals) {
+  for (const el of document.querySelectorAll("[data-k]")) {
+    if (vals[el.dataset.k] != null) el.textContent = vals[el.dataset.k];
+  }
+}
+
+// cols: [header, value(row), numeric?]; textContent keeps file text inert
+function fill(id, rows, cols) {
+  const t = $(id);
+  t.querySelector("thead")?.remove();
+  t.querySelector("tbody")?.remove();
+  const head = t.createTHead().insertRow();
+  for (const [h, , num] of cols) {
+    const th = document.createElement("th");
+    th.textContent = h;
+    if (num) th.className = "num";
+    head.append(th);
+  }
+  const body = t.createTBody();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    for (const [, value, num] of cols) {
+      const td = tr.insertCell();
+      td.textContent = value(r);
+      if (num) td.className = "num";
+    }
+  }
+}
+
+// Wire a segmented control: clicking a button marks it pressed and redraws with its data value.
+function segmented(id, key, draw) {
+  const buttons = [...$(id).querySelectorAll("button")];
+  for (const b of buttons) {
+    b.addEventListener("click", () => {
+      for (const o of buttons) o.setAttribute("aria-pressed", String(o === b));
+      draw(b.dataset[key]);
+    });
+  }
+}
+
+function mount(id, chart, label) {
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", label);
+  $(id).replaceChildren(chart);
+}
+
+let d3, Plot;
+try {
+  [d3, Plot] = await Promise.all([
+    import("https://cdn.jsdelivr.net/npm/d3@7/+esm"),
+    import("https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6/+esm"),
+  ]);
+} catch {
+  $("offline").hidden = false;
+}
+
+async function run(job) {
+  try { await job(); } catch (e) { console.warn(e); $("offline").hidden = false; }
+}
+
+const MODEL = {
+  logistic_regression: "Logistic regression",
+  gradient_boosted_trees: "Gradient-boosted trees",
+  priority_score_baseline: "Priority score",
+  trailing_count_only: "Last year's count",
+};
+
+if (d3 && Plot) {
+  // Pipeline counts quoted in the text and the data table
+  run(async () => {
+    const c = await d3.json("tables/00_pipeline_summary.json");
+    const mb = (b) => (b ? `${Math.round(b / 2 ** 20)} MB` : null);
+    put({
+      extract: c.extraction_date, start: c.start, end: c.end,
+      col_rows: int(c["collisions.rows_raw"]), col_pre: int(c["collisions.rows_raw"] - c["collisions.since_start"]),
+      raw_mb: mb(c["collisions.raw_bytes"] + c["complaints.raw_bytes"]), col_rows_m: `${(c["collisions.rows_raw"] / 1e6).toFixed(1)}M`,
+      col_mb: mb(c["collisions.raw_bytes"]), col_used: int(c["gold.crashes"]),
+      col_since: int(c["collisions.since_start"]), col_badxy: int(c["collisions.since_start_bad_coords"]),
+      col_badxy_pct: share(c["collisions.since_start_bad_coords"], c["collisions.since_start"]),
+      col_other: int(c["collisions.since_start"] - c["collisions.since_start_bad_coords"] - c["gold.crashes"]),
+      com_rows: int(c["complaints.rows_clean"]), com_rows_k: `${Math.round(c["complaints.rows_clean"] / 1e3)}k`,
+      com_mb: mb(c["complaints.raw_bytes"]), com_used: int(c["gold.complaints"]),
+      com_badxy: int(c["complaints.bad_coords"]),
+      com_badxy_pct: share(c["complaints.bad_coords"], c["complaints.rows_clean"]),
+      com_other: int(c["complaints.rows_clean"] - c["complaints.bad_coords"] - c["gold.complaints"]),
+      exp_m: (c["gold.exposure"] / 1e6).toFixed(1),
+      cbc_pct: share(c["complaints.dark_closed_before_created"], c["complaints.dark"]),
+      c1d_pct: share(c["complaints.dark_closed_within_1_day"], c["complaints.dark"]),
+      open_n: c.open_complaints == null ? null : int(c.open_complaints),
+    });
+  });
+
+  // 1. Heatmap with sunrise and sunset
+  run(async () => {
+    const [h, sun] = await Promise.all([
+      d3.csv("tables/01_hour_month_heatmap.csv", d3.autoType),
+      d3.csv("tables/01_sun_by_month.csv", d3.autoType).catch(() => []),
+    ]);
+    // crashes per 100 days in a band of clock hours, averaged over the months (as in the report)
+    const band = (months, hours) =>
+      d3.mean(months, (m) => d3.sum(h, (d) => (d.month === m && hours.includes(d.hour) ? d.per_100_days : 0)));
+    const ew = band([11, 12, 1], [17, 18]), es = band([5, 6, 7], [17, 18]);
+    const mw = band([11, 12, 1], [12, 13]), ms = band([5, 6, 7], [12, 13]);
+    put({ ev_w: Math.round(ew), ev_s: Math.round(es), dark_ratio: (ew / es).toFixed(1), mid_w: Math.round(mw), mid_s: Math.round(ms) });
+    const sunLines = ["sunrise_h", "sunset_h"].flatMap((key) => [
+      Plot.line(sun, { x: "month", y: key, stroke: "#ffffff", strokeWidth: 4 }),
+      Plot.line(sun, { x: "month", y: key, stroke: C.ink, strokeWidth: 1.5 }),
+    ]);
+    const sunLabels = sun.filter((d) => d.month === 6).flatMap((d) => [
+      { month: 6, y: d.sunrise_h, text: "sunrise", dy: -8 }, { month: 6, y: d.sunset_h, text: "sunset", dy: 10 },
+    ]);
+    mount("heatmap", Plot.plot({
+      width: W("heatmap"), height: 360, marginLeft: 48, marginBottom: 30, style: STYLE,
+      x: { domain: [0.5, 12.5], ticks: d3.range(1, 13), tickFormat: (m) => MONTHS[m - 1], label: null },
+      y: { domain: [0, 24], reverse: true, ticks: d3.range(0, 25, 3), tickFormat: hhmm, label: null },
+      color: { type: "linear", domain: [0, d3.max(h, (d) => d.per_100_days)], interpolate: d3.piecewise(d3.interpolateRgb, BLUES), legend: true, label: "Crashes per 100 days", width: 260 },
+      marks: [
+        Plot.rect(h, { x1: (d) => d.month - 0.5, x2: (d) => d.month + 0.5, y1: "hour", y2: (d) => d.hour + 1, fill: "per_100_days" }),
+        ...sunLines,
+        Plot.text(sunLabels, { x: "month", y: "y", text: "text", dy: (d) => d.dy, fill: C.ink, stroke: "#ffffff", strokeWidth: 3 }),
+        Plot.tip(h, Plot.pointer({
+          x: "month", y: (d) => d.hour + 0.5,
+          title: (d) => `${MONTHS[d.month - 1]}, ${hhmm(d.hour)} to ${hhmm(d.hour + 1)}\n${d.per_100_days.toFixed(0)} crashes per 100 days`,
+        })),
+      ],
+    }), "Heatmap of pedestrian crashes per 100 days by month and hour, with sunrise and sunset lines.");
+  });
+
+  // 2. Effect estimates, with their table
+  run(async () => {
+    const e = await d3.csv("tables/02_effects.csv", d3.autoType);
+    e.sort((a, b) => (a.kind === "placebo") - (b.kind === "placebo"));
+    const main = e.find((r) => r.label.startsWith("Main"));
+    if (main) put({ main: f2(main.ratio), main_lo: f2(main.ratio_lo), main_hi: f2(main.ratio_hi) });
+    const kind = (d) => (d.kind === "placebo" ? "Placebo (lamp works)" : "Dark lamp");
+    const SHORT = {
+      "Main: closed-date window, 7-cell footprint": "Main estimate", "Fixed 7-day window": "7-day window",
+      "Closed-date window capped at 30 days": "Window capped at 30 days", "Same cell only (no neighbours)": "Own cell only",
+      "Coarser cell (resolution 9)": "Coarser cells", "Excluding 30 min around sunrise/sunset": "Twilight left out",
+      "Outcome: any injury crash": "Any injury crash", "Outcome: all crashes": "All crashes",
+      "Placebo complaints (lamp still works)": "Placebo", "Placebo, fixed 7-day window": "Placebo, 7-day window",
+    };
+    for (const d of e) d.short = SHORT[d.label] ?? d.label;
+    const rowsY = [...e.filter((d) => d.kind !== "placebo").map((d) => d.short), " ", ...e.filter((d) => d.kind === "placebo").map((d) => d.short)];
+    mount("forest", Plot.plot({
+      width: W("forest"), height: 70 + 28 * rowsY.length, marginLeft: 170, marginRight: 16, marginBottom: 42, style: STYLE,
+      x: { domain: [0.7, 1.35], label: "Ratio (1.0 = no effect)", labelAnchor: "center", labelArrow: "none", grid: true },
+      y: { domain: rowsY, label: null, tickSize: 0 },
+      color: { domain: ["Dark lamp", "Placebo (lamp works)"], range: [C.blue, C.orange] },
+      marks: [
+        Plot.ruleX([1], { stroke: C.ink2, strokeDasharray: "6,4" }),
+        Plot.ruleY(e, { y: "short", x1: "ratio_lo", x2: "ratio_hi", stroke: kind, strokeWidth: 2 }),
+        Plot.dot(e, { y: "short", x: "ratio", fill: kind, r: 4.5, stroke: "#ffffff", strokeWidth: 2 }),
+        Plot.tip(e, Plot.pointerY({
+          y: "short", x: "ratio",
+          title: (d) => `${d.label}\n${f2(d.ratio)} (95% interval ${f2(d.ratio_lo)} to ${f2(d.ratio_hi)})\n${int(d.night_crashes_outage)} night crashes during outages`,
+        })),
+      ],
+    }), "Dot plot of effect estimates with 95% intervals; all include 1.0.");
+    for (const t of $("forest").querySelectorAll("text")) if (t.textContent === "Main estimate") t.style.fontWeight = 700;
+    fill("effects", e, [
+      ["Analysis", (r) => r.label],
+      ["Ratio", (r) => f2(r.ratio), true],
+      ["95% interval", (r) => `${f2(r.ratio_lo)} to ${f2(r.ratio_hi)}`, true],
+      ["Night crashes in outage", (r) => int(r.night_crashes_outage), true],
+    ]);
+  });
+
+  run(async () => {
+    const rows = await d3.csv("tables/02_planted_real.csv");
+    const pl = rows.find((r) => r.expected);
+    if (pl) put({ pl: f2(pl.ratio), pl_exp: f2(pl.expected), pl_lo: f2(pl.ratio_lo), pl_hi: f2(pl.ratio_hi) });
+    fill("planted", rows, [
+      ["Data", (r) => r.label],
+      ["Ratio", (r) => f2(r.ratio), true],
+      ["95% interval", (r) => `${f2(r.ratio_lo)} to ${f2(r.ratio_hi)}`, true],
+      ["Expected", (r) => (r.expected ? f2(r.expected) : ""), true],
+    ]);
+  });
+
+  // 3. Event study, indexed to nights -28 to -8 and smoothed over 7 nights as in viz.event_study
+  run(async () => {
+    const es = await d3.csv("tables/03_event_study.csv", d3.autoType);
+    const series = (kind) => {
+      const byRel = new Map();
+      for (const period of ["night", "day"]) {
+        const s = es.filter((d) => d.kind === kind && d.period === period).sort((a, b) => a.rel - b.rel);
+        const w = d3.max(s, (d) => d.rel);
+        const base = d3.mean(s.filter((d) => d.rel >= -w && d.rel <= -8), (d) => d.per_1000);
+        const v = s.map((d) => d.per_1000 / base);
+        s.forEach((d, i) => {
+          const win = v.slice(Math.max(0, i - 3), i + 4);
+          const row = byRel.get(d.rel) ?? byRel.set(d.rel, { rel: d.rel }).get(d.rel);
+          row[period] = win.length >= 4 ? d3.mean(win) : null;
+          row[`${period}_raw`] = v[i];
+        });
+      }
+      return [...byRel.values()];
+    };
+    const draw = (kind) => {
+      const rows = series(kind);
+      const long = rows.flatMap((r) => ["night", "day"].map((p) => ({ rel: r.rel, period: p === "night" ? "Night" : "Day", v: r[p], raw: r[`${p}_raw`] })));
+      mount("event", Plot.plot({
+        width: W("event"), height: 310, marginLeft: 44, marginRight: 44, marginBottom: 42, style: STYLE,
+        x: { label: "Nights from the report", labelAnchor: "center", labelArrow: "none" },
+        y: { label: "Relative crash rate", labelArrow: "none", grid: true, nice: true },
+        color: { domain: ["Night", "Day"], range: [C.night, C.day] },
+        marks: [
+          Plot.ruleY([1], { stroke: C.axis }),
+          Plot.ruleX([0], { stroke: C.ink2, strokeDasharray: "6,4" }),
+          Plot.dot(long, { x: "rel", y: "raw", fill: "period", r: 2, fillOpacity: 0.3 }),
+          Plot.line(long.filter((d) => d.v != null), { x: "rel", y: "v", stroke: "period", strokeWidth: 2 }),
+          Plot.text(long.filter((d) => d.v != null), Plot.selectLast({ x: "rel", y: "v", z: "period", text: "period", dx: 5, textAnchor: "start", fill: C.ink })),
+          Plot.ruleX(rows, Plot.pointerX({ x: "rel", stroke: C.ink2, strokeOpacity: 0.4 })),
+          Plot.tip(rows, Plot.pointerX({
+            x: "rel", y: "night",
+            title: (r) => `Night ${r.rel} from the report\nNight crashes: ${r.night?.toFixed(2) ?? "n/a"}\nDay crashes: ${r.day?.toFixed(2) ?? "n/a"}`,
+          })),
+        ],
+      }), `Event study for ${kind} complaints: night and day crash rates stay near 1.0 around the report.`);
+      $("es-note").textContent = `Night against day, week before the report: ${week(kind, -7, -1)}. Week after: ${week(kind, 0, 6)}.` +
+        (kind === "dark" ? " Both include 1.0. The small rise before night 0 fits lamps going out some nights before anyone reports them." : " A placebo complaint should show nothing.");
+    };
+    // night-to-day rate ratio for a week, against nights -28 to -8, with a 95% interval (as in the report)
+    const week = (kind, a, b) => {
+      const sum = (period, lo, hi) => {
+        const r = es.filter((d) => d.kind === kind && d.period === period && d.rel >= lo && d.rel <= hi);
+        return [d3.sum(r, (d) => d.crashes), d3.sum(r, (d) => d.complaints)];
+      };
+      const [nw, ew] = sum("night", a, b), [nb, eb] = sum("night", -28, -8), [dw, dew] = sum("day", a, b), [db, deb] = sum("day", -28, -8);
+      const rr = (nw / ew) / (nb / eb) / ((dw / dew) / (db / deb)), se = Math.sqrt(1 / nw + 1 / nb + 1 / dw + 1 / db);
+      return `${f2(rr)} (${f2(rr * Math.exp(-1.96 * se))} to ${f2(rr * Math.exp(1.96 * se))})`;
+    };
+    draw("dark");
+    segmented("es-pick", "kind", draw);
+  });
+
+  // 4. Score vs arrival
+  run(async () => {
+    const [curve, s] = await Promise.all([
+      d3.csv("tables/04_score_curve.csv", d3.autoType),
+      d3.json("tables/04_score_summary.json"),
+    ]);
+    put({ s10: pct(s.score_top10), a10: pct(s.arrival_top10), test_n: int(s.test_complaints) });
+    fill("capture", [10, 20, 50], [
+      ["Handled first", (k) => `${k}%`, true],
+      ["By score", (k) => pct(s[`score_top${k}`]), true],
+      ["By arrival", (k) => pct(s[`arrival_top${k}`]), true],
+    ]);
+    const SERIES = [["Priority score", "score"], ["Arrival order", "arrival"], ["Perfect ranking", "perfect"]];
+    const long = curve.flatMap((d) => SERIES.map(([name, key]) => ({ share: d.top_share * 100, name, value: d[key] * 100 })));
+    const marks10 = [
+      { share: 10, value: s.score_top10 * 100, label: `${pct(s.score_top10)} by score` },
+      { share: 10, value: s.arrival_top10 * 100, label: `${pct(s.arrival_top10)} by arrival` },
+    ];
+    mount("curve", Plot.plot({
+      width: W("curve"), height: 330, marginLeft: 44, marginBottom: 42, style: STYLE,
+      x: { domain: [0, 100], label: "Complaints handled first (%)", labelAnchor: "center", labelArrow: "none" },
+      y: { domain: [0, 100], label: "Crashes reached (%)", grid: true, labelArrow: "none" },
+      color: { domain: SERIES.map(([n]) => n), range: [C.blue, C.muted, C.axis] },
+      marks: [
+        Plot.ruleY([0], { stroke: C.axis }),
+        Plot.line(long, { x: "share", y: "value", stroke: "name", strokeWidth: 2 }),
+        Plot.dot(marks10, { x: "share", y: "value", r: 4, fill: C.ink, stroke: "#ffffff", strokeWidth: 2 }),
+        Plot.text(marks10, { x: "share", y: "value", text: "label", dx: 8, textAnchor: "start", fill: C.ink }),
+        Plot.ruleX(curve, Plot.pointerX({ x: (d) => d.top_share * 100, stroke: C.ink2, strokeOpacity: 0.4 })),
+        Plot.tip(curve, Plot.pointerX({
+          x: (d) => d.top_share * 100, y: (d) => d.score * 100,
+          title: (d) => `First ${Math.round(d.top_share * 100)}% of complaints\nBy score: ${pct(d.score)}\nBy arrival: ${pct(d.arrival)}\nPerfect ranking: ${pct(d.perfect)}`,
+        })),
+      ],
+    }), "Crashes reached against complaints handled first, by score, arrival order and a perfect ranking.");
+  });
+
+  // 5. Classifier, with a target toggle
+  run(async () => {
+    const [ped, any] = await Promise.all([d3.csv("tables/05_ml_metrics.csv", d3.autoType), d3.csv("tables/05_ml_metrics_any_crash.csv", d3.autoType)]);
+    const name = (d) => MODEL[d.model] || d.model;
+    fill("metrics", [...ped.map((r) => ({ ...r, t: "Pedestrian crash" })), ...any.map((r) => ({ ...r, t: "Any crash" }))], [
+      ["Target", (r) => r.t], ["Model", name],
+      ["Top 10% lift", (r) => f2(r.top10_lift), true], ["ROC AUC", (r) => f2(r.auc_roc), true],
+      ["PR AUC", (r) => r.auc_pr.toFixed(3), true], ["Base rate", (r) => `${(r.base_rate * 100).toFixed(1)}%`, true],
+    ]);
+    const xmax = Math.ceil(d3.max([...ped, ...any], (d) => d.top10_lift)) + 0.5;
+    const draw = (target) => {
+      const m = [...(target === "any" ? any : ped)].sort((a, b) => b.top10_lift - a.top10_lift);
+      mount("models", Plot.plot({
+        width: W("models"), height: 250, marginLeft: 150, marginRight: 40, marginBottom: 42, style: STYLE,
+        x: { domain: [0, xmax], label: "Top 10% lift", labelAnchor: "center", labelArrow: "none", grid: true },
+        y: { domain: m.map(name), label: null, tickSize: 0, padding: 0.45 },
+        marks: [
+          Plot.barX(m, { y: name, x: "top10_lift", fill: C.blue, rx2: 4 }),
+          Plot.ruleX([1], { stroke: C.ink2, strokeDasharray: "6,4" }),
+          Plot.text(m, { y: name, x: "top10_lift", text: (d) => d.top10_lift.toFixed(1), dx: 6, textAnchor: "start", fill: C.ink }),
+          Plot.tip(m, Plot.pointerY({
+            y: name, x: "top10_lift",
+            title: (d) => `${name(d)}\nTop 10% lift ${f2(d.top10_lift)}\nROC AUC ${f2(d.auc_roc)}, PR AUC ${d.auc_pr.toFixed(3)}\nBase rate ${(d.base_rate * 100).toFixed(1)}%`,
+          })),
+        ],
+      }), `Top 10% lift by model for ${target === "any" ? "any night crash" : "night pedestrian crash"}.`);
+      const best = d3.max(m.filter((d) => !d.model.startsWith("priority") && !d.model.startsWith("trailing")), (d) => d.top10_lift);
+      const score = m.find((d) => d.model === "priority_score_baseline")?.top10_lift;
+      $("ml-note").textContent = target === "any"
+        ? `For any night crash the best model reaches ${best.toFixed(1)} against ${score.toFixed(1)} for the priority score: a clearer gain on this wider target.`
+        : `For pedestrian crashes the best model reaches ${best.toFixed(1)} against ${score.toFixed(1)} for the priority score. The boosted trees moved by about 0.15 between runs, so read one decimal.`;
+    };
+    draw("ped");
+    segmented("ml-pick", "target", draw);
+  });
+
+  // 6. Stage times, from the report's run table (stage 8 does not see the run times)
+  run(async () => {
+    const TIMES = [["Clean", 24, 221], ["Keys", 12, 180], ["Exposure", 115, 635], ["Effect", 80, 789], ["Score", 13, 200], ["MLlib", 49, 385], ["Figures", 13, 176]];
+    const long = TIMES.flatMap(([stage, docker, dataproc]) => [
+      { stage, platform: "Docker cluster", s: docker }, { stage, platform: "Dataproc", s: dataproc }]);
+    mount("times", Plot.plot({
+      width: W("times"), height: 280, marginLeft: 70, marginRight: 40, marginBottom: 42, style: STYLE,
+      fy: { domain: TIMES.map((t) => t[0]), label: null },
+      y: { domain: ["Docker cluster", "Dataproc"], axis: null, padding: 0.15 },
+      x: { label: "Seconds", labelAnchor: "center", labelArrow: "none", grid: true },
+      color: { domain: ["Docker cluster", "Dataproc"], range: [C.green, C.grey] },
+      marks: [
+        Plot.barX(long, { fy: "stage", y: "platform", x: "s", fill: "platform", rx2: 3 }),
+        Plot.text(long, { fy: "stage", y: "platform", x: "s", text: "s", dx: 5, textAnchor: "start", fill: C.ink2 }),
+        Plot.tip(long, Plot.pointer({ fy: "stage", y: "platform", x: "s", title: (d) => `${d.stage}: ${d.s} s on ${d.platform}` })),
+      ],
+    }), "Seconds per Spark job on the Docker cluster and on Dataproc; 306 s against 2,586 s in total.");
+  });
+
+  // 7. Open complaints
+  run(async () => {
+    // several complaints can sit at one place with the same score: show each place once
+    const all = await d3.csv("tables/06_open_complaints_top500.csv", d3.autoType);
+    const rows = d3.groups(all, (r) => `${r.lat.toFixed(5)},${r.lon.toFixed(5)}`).slice(0, 10).map(([, g], i) => ({
+      ...g[0], place: i + 1, n: g.length, days: d3.max(g, (r) => r.days_open), arrival: d3.min(g, (r) => r.rank_by_arrival),
+    }));
+    fill("open", rows, [
+      ["Rank", (r) => r.place, true],
+      ["Location", (r) => (r.intersection_street_1 ? `${title(r.intersection_street_1)} and ${title(r.intersection_street_2)}` : title(r.incident_address))],
+      ["Reports", (r) => r.n, true],
+      ["Days open", (r) => int(r.days), true],
+      ["Rank if fixed in order", (r) => int(r.arrival), true],
+    ]);
+  });
+}
+
+// Map: load the 5 MB map only when asked
+$("load-map").addEventListener("click", () => {
+  const frame = document.createElement("iframe");
+  frame.src = "map.html";
+  frame.title = "Interactive map of night crash risk and open streetlight complaints";
+  $("mapbox").replaceChildren(frame);
+});
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
 """Stage 8: report figures, their table twins, and the interactive map -> <repo>/reports/ (or `reports_dir` in the config)."""
+import json
+from pathlib import Path
+
 import pandas as pd
 from pyspark.errors import AnalysisException
 from pyspark.sql import functions as F
@@ -43,6 +46,7 @@ if __name__ == "__main__":
         F.avg(clock("sunrise")).alias("sunrise_h"), F.avg(clock("sunset")).alias("sunset_h")).toPandas()
     viz.hour_month_heatmap(hm, sun_m, fig / "01_hour_month_heatmap.png")
     viz.dump_table(hm.sort_values(["month", "hour"]), tab / "01_hour_month_heatmap.csv")
+    viz.dump_table(sun_m.sort_values("month"), tab / "01_sun_by_month.csv")
 
     # 2. effect estimates
     effects = _maybe(cfg, spark, "effects")
@@ -91,6 +95,31 @@ if __name__ == "__main__":
                       capture=summary.iloc[0].to_dict() if summary is not None else None)
         viz.dump_table(ranked.drop(columns=["cell"]).head(500), tab / "06_open_complaints_top500.csv")
         viz.dump_table(cells.sort_values("expected", ascending=False).head(500), tab / "06_cells_top500.csv")
+
+    # 7. counts quoted on reports/dashboard.html, so a rerun on new data keeps the page current
+    quality = _maybe(cfg, spark, "quality")
+    if quality is not None:
+        gold_crashes = read_table(cfg, spark, "gold", "crashes")
+        exposure = read_table(cfg, spark, "gold", "exposure")
+        first, last = read_table(cfg, spark, "gold", "periods").agg(F.min("date"), F.max("date")).first()
+        counts = {f"{r.dataset}.{r.metric}": int(r.value) for r in quality.itertuples()}
+        counts |= {
+            "start": str(first), "end": str(last),
+            "gold.crashes": gold_crashes.count(),
+            "gold.pedestrian_crashes": gold_crashes.filter("is_ped").count(),
+            "gold.complaints": read_table(cfg, spark, "gold", "complaints").count(),
+            "gold.exposure": exposure.count(),
+            "gold.exposure_main": exposure.filter("spec = 'A' and geo = 'r10k1'").count(),
+        }
+        if ranked is not None:
+            counts["open_complaints"] = len(ranked)
+        raw = Path(cfg.path("raw"))
+        if not cfg.is_remote:  # on HDFS the page keeps its typed extract date and sizes
+            if (raw / "extraction.json").exists():
+                counts["extraction_date"] = json.loads((raw / "extraction.json").read_text())["extraction_date"]
+            for d in ("collisions", "complaints"):
+                counts[f"{d}.raw_bytes"] = sum(f.stat().st_size for f in (raw / d).glob("*.csv"))
+        viz.dump_json(counts, tab / "00_pipeline_summary.json")
 
     print(f"figures: {fig}\nmap:     {reports / 'map.html'}")
     spark.stop()
