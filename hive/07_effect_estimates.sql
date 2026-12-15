@@ -7,11 +7,11 @@
 USE lightsout;
 
 SELECT
-    label,
-    round(rr_night, 3) AS rr_night,
-    round(rr_day, 3)   AS rr_day,
-    round(ratio, 3)    AS ratio,
-    round(ratio_lo, 3) AS lo,
-    round(ratio_hi, 3) AS hi,
-    night_crashes_outage
+	label,
+	round(rr_night, 3) AS rr_night,
+	round(rr_day, 3) AS rr_day,
+	round(ratio, 3) AS ratio,
+	round(ratio_lo, 3) AS lo,
+	round(ratio_hi, 3) AS hi,
+	night_crashes_outage
 FROM out_effects;

@@ -7,13 +7,13 @@
 USE lightsout;
 
 SELECT
-    rank_by_score,
-    rank_by_arrival,
-    round(score, 2) AS score,
-    days_open,
-    borough,
-    intersection_street_1,
-    intersection_street_2
+	rank_by_score,
+	rank_by_arrival,
+	round(score, 2) AS score,
+	days_open,
+	borough,
+	intersection_street_1,
+	intersection_street_2
 FROM out_open_ranked
 ORDER BY rank_by_score
 LIMIT 25;

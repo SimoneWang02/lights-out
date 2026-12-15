@@ -7,16 +7,16 @@
 USE lightsout;
 
 SELECT
-    CASE
-        WHEN interval_quality = 'negative' THEN '0 closed before created'
-        WHEN interval_quality = 'open'     THEN '9 still open'
-        WHEN duration_days < 1             THEN '1 under 1 day'
-        WHEN duration_days < 7             THEN '2 1-7 days'
-        WHEN duration_days < 30            THEN '3 7-30 days'
-        WHEN duration_days < 90            THEN '4 30-90 days'
-        ELSE                                    '5 90 days or more'
-    END       AS bucket,
-    count(*)  AS complaints
+	CASE
+		WHEN interval_quality = 'negative' THEN '0 closed before created'
+		WHEN interval_quality = 'open' THEN '9 still open'
+		WHEN duration_days < 1 THEN '1 under 1 day'
+		WHEN duration_days < 7 THEN '2 1-7 days'
+		WHEN duration_days < 30 THEN '3 7-30 days'
+		WHEN duration_days < 90 THEN '4 30-90 days'
+		ELSE '5 90 days or more'
+	END AS bucket,
+	count(*) AS complaints
 FROM gold_complaints
 WHERE kind = 'dark'
 GROUP BY 1

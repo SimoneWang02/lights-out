@@ -8,17 +8,17 @@
 USE lightsout;
 
 SELECT
-    c.borough,
-    count(*) AS night_ped_crashes_during_outage
+	c.borough,
+	count(*) AS night_ped_crashes_during_outage
 FROM gold_crashes c
 JOIN gold_exposure e
-    ON  e.cell   = c.cell
-    AND e.`date` = c.period_date
-    AND e.period = c.period
+	ON e.cell = c.cell
+	AND e.`date` = c.period_date
+	AND e.period = c.period
 WHERE c.is_ped
-  AND c.period = 'night'
-  AND e.spec   = 'A'
-  AND e.geo    = 'r10k1'
-  AND e.kind   = 'dark'
+	AND c.period = 'night'
+	AND e.spec = 'A'
+	AND e.geo = 'r10k1'
+	AND e.kind = 'dark'
 GROUP BY c.borough
 ORDER BY night_ped_crashes_during_outage DESC;

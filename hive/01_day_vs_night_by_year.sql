@@ -5,11 +5,11 @@
 USE lightsout;
 
 SELECT
-    year(crash_date)  AS yr,
-    period,
-    count(*)          AS crashes,
-    sum(ped_injured)  AS pedestrians_injured,
-    sum(ped_killed)   AS pedestrians_killed
+	year(crash_date) AS yr,
+	period,
+	count(*) AS crashes,
+	sum(ped_injured) AS pedestrians_injured,
+	sum(ped_killed) AS pedestrians_killed
 FROM gold_crashes
 WHERE is_ped
 GROUP BY year(crash_date), period
