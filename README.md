@@ -164,6 +164,8 @@ next 7 nights" (base rate 10.1%) the models help more: PR area 0.25 to 0.26 agai
 
 ## Data caveats
 
+Full data profile (data dictionary, counts by year and borough, descriptors, timing): [docs/DATA.md](docs/DATA.md).
+
 - About 14% of dark-lamp complaints have a closed date *before* the created date and about a
   third close within a day; the resolution text is one generic sentence. Hence the two window
   definitions.
