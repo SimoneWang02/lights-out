@@ -132,6 +132,7 @@ metastore.
 
 % ---------------------------------------------------------------------------------------
 \section{Code Execution Instructions}
+\label{sec:quickstart}
 
 The README in our repository explains how to run each stage and how the analysis works. These
 are the relevant sections:
@@ -272,8 +273,8 @@ the driver at each H3 step.
         (\texttt{spark.py}, \texttt{config.py}).
   \item \texttt{conf/} has one YAML file per environment (laptop, Docker cluster and
         Dataproc), all with the same analysis parameters.
-  \item \texttt{tests/} contains the unit tests, including the planted-effect test
-        (Section~\ref{sec:checks}), and \texttt{hive/} has the example Hive queries, one file each.
+  \item \texttt{tests/} contains the unit tests, including the planted-effect test, and \texttt{hive/} has the Hive queries, one file each
+        (Section~\ref{sec:hive}).
 \end{itemize}
 
 \subsection{Running on the full data}
@@ -403,7 +404,7 @@ Language      & Python                & Python 3.11 \\
 
 \paragraph{What stayed the same.} Dataproc, HDFS, Spark and MLlib are used as planned. Hive is
 used as a metastore that we query with Spark SQL rather than through the Hive command line, and
-Table~\ref{tab:hive} shows an example query with its output.
+Section~\ref{sec:hive} lists our queries.
 
 \paragraph{What changed, and why.} When we wrote the proposal, we did not know about Docker
 yet. Dataproc was the platform for distributed processing that we knew, so that is what we put
@@ -430,154 +431,176 @@ comparison is between two set-ups rather than two platforms.
 
 % ---------------------------------------------------------------------------------------
 \section{Uncovered Aspects from the Presentation}
+\label{sec:hive}
 
-In the presentation we concentrated on the headline estimate and the ranking. Here we go
-through the checks behind the null result and the classifier in more detail. The terms we use
-(outage windows, the 7-cell footprint, the night-to-day ratio and the priority score) are
-defined in the Method section (Section~\ref{sec:method}).
+We did not show our Hive queries in the presentation, so we include them here. The pipeline
+registers its tables in the Hive metastore, and each query runs on those tables with Spark SQL.
+There are seven queries, one per file in the \texttt{hive/} folder of the repository, and
+\texttt{scripts/run\_hive\_queries.py} runs them all in order (it is part of the quick
+start in Section~\ref{sec:quickstart}). Each file begins with \texttt{USE lightsout;} to
+select the database, which we leave out below.
 
-\subsection{Checks on the estimate}
-\label{sec:checks}
+\needspace{13\baselineskip}   % keep the query with its description
+\paragraph{Query 1: pedestrian crashes by year, day and night.} Counts pedestrian crashes, injuries and deaths for each year, split into day and night.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    year(crash_date)  AS yr,
+    period,
+    count(*)          AS crashes,
+    sum(ped_injured)  AS pedestrians_injured,
+    sum(ped_killed)   AS pedestrians_killed
+FROM gold_crashes
+WHERE is_ped
+GROUP BY year(crash_date), period
+ORDER BY yr, period;
+\end{verbatim}
+}
+\end{codebox}
 
-A result of ``no effect'' is only convincing if the method could have found an effect, so we
-ran four kinds of checks.
-\begin{itemize}
-  \item \textbf{Placebo complaints.} Some complaints are about problems that leave the lamp
-        working, such as an open base door, exposed wiring or a lamp that burns during the day.
-        These should show no night effect at all.
-  \item \textbf{Event study.} We look at crash rates in the footprint for the 28 nights before
-        and after each report, without using the closed date. Only \emph{index} complaints are
-        used, meaning there was no earlier complaint of the same kind in the same cell in the
-        previous 56 days, so follow-up reports do not blur the picture. We also leave out
-        ``Lamppost Knocked Down'', because a crash is often what knocked the post down. That
-        leaves about 118,000 dark-lamp complaints.
-  \item \textbf{Sensitivity grid.} We vary the window definition, the footprint size and the
-        cell resolution, exclude the 30 minutes around sunrise and sunset, and try other crash
-        outcomes.
-  \item \textbf{Planted effect.} We add a fake effect of known size and check that the method
-        finds it.
-        \begin{itemize}
-          \item A unit test builds a synthetic city with a known effect of 1.5 and deliberate
-                confounding by place and season. The estimator recovers 1.5, and 1.0 when
-                nothing is planted.
-          \item We also planted an effect in the real data.
-                \texttt{scripts/planted\_real.py} duplicates a random half of the night
-                pedestrian crashes inside outage windows (main definition), which multiplies
-                them by 1.50. The main estimate then moves from 0.96 to 1.44 (1.30 to 1.58),
-                close to the 1.44 we would expect ($0.960 \times 1.50$). The output is saved in
-                \texttt{reports/tables/02\_planted\_real.csv}.
-        \end{itemize}
-\end{itemize}
+\needspace{20\baselineskip}   % keep the query with its description
+\paragraph{Query 2: crashes per hour of darkness and of daylight.} Days and nights change length over the year, so this query divides pedestrian crashes by the
+hours of daylight and of darkness in each calendar month. Table~\ref{tab:hive} shows its output.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    c.mon,
+    c.period,
+    c.crashes,
+    p.hours,
+    round(c.crashes / p.hours * 1000, 2) AS crashes_per_1000_hours
+FROM (
+    SELECT month(period_date) AS mon, period, count(*) AS crashes
+    FROM gold_crashes
+    WHERE is_ped
+    GROUP BY month(period_date), period
+) c
+JOIN (
+    SELECT month(`date`) AS mon, period, sum(hours) AS hours
+    FROM gold_periods
+    GROUP BY month(`date`), period
+) p
+    ON c.mon = p.mon AND c.period = p.period
+ORDER BY c.mon, c.period;
+\end{verbatim}
+}
+\end{codebox}
 
-\paragraph{What the checks show.} Every variant sits at 1.0 within its interval
-(Table~\ref{tab:effects}). For pedestrian crashes, the intervals rule out an increase of more
-than roughly 6 to 11\%, depending on how the window is defined (16\% when only the complaint's
-own cell counts). The placebo complaints also sit at 1.0, as they should.
+\needspace{17\baselineskip}   % keep the query with its description
+\paragraph{Query 3: how long complaints stay open.} Sorts the dark-lamp complaints into groups by how long they stayed open, including those
+that were closed before they were created and those that are still open. The number in front
+of each group name is only there to sort the groups.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    CASE
+        WHEN interval_quality = 'negative' THEN '0 closed before created'
+        WHEN interval_quality = 'open'     THEN '9 still open'
+        WHEN duration_days < 1             THEN '1 under 1 day'
+        WHEN duration_days < 7             THEN '2 1-7 days'
+        WHEN duration_days < 30            THEN '3 7-30 days'
+        WHEN duration_days < 90            THEN '4 30-90 days'
+        ELSE                                    '5 90 days or more'
+    END       AS bucket,
+    count(*)  AS complaints
+FROM gold_complaints
+WHERE kind = 'dark'
+GROUP BY 1
+ORDER BY 1;
+\end{verbatim}
+}
+\end{codebox}
 
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{lccr}
-\toprule
-Analysis & Night\,/\,day ratio & 95\% interval & Night crashes in outage \\
-\midrule
-Main: closed-date window, 7-cell footprint  & 0.96 & 0.87 to 1.06 & 4,262 \\
-Fixed 7-day window                          & 1.03 & 0.96 to 1.11 & 2,228 \\
-Closed-date window capped at 30 days        & 1.02 & 0.94 to 1.11 & 2,544 \\
-Same cell only (no neighbours)              & 0.99 & 0.85 to 1.16 & 1,245 \\
-Coarser cell (resolution 9)                 & 0.98 & 0.89 to 1.08 & 4,328 \\
-Excluding 30 min around sunrise/sunset      & 0.96 & 0.86 to 1.06 & 3,731 \\
-Outcome: any injury crash                   & 1.00 & 0.95 to 1.04 & 18,591 \\
-Outcome: all crashes                        & 1.02 & 0.99 to 1.04 & 44,016 \\
-\midrule
-Placebo complaints, closed-date window      & 1.01 & 0.78 to 1.29 & 392 \\
-Placebo complaints, fixed window            & 0.96 & 0.82 to 1.13 & 310 \\
-\bottomrule
-\end{tabular}
-\caption{Effect of an open complaint: night rate ratio divided by day rate ratio.
-Pedestrian crashes unless stated otherwise.}
-\label{tab:effects}
-\end{table}
+\needspace{17\baselineskip}   % keep the query with its description
+\paragraph{Query 4: night crashes during an outage, by borough.} Joins every crash to the exposure table (95.5 million rows) and counts the nighttime
+pedestrian crashes that happened while a dark-lamp complaint was open on the same cell or one
+of the six around it. It uses the main definition of the outage window.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    c.borough,
+    count(*) AS night_ped_crashes_during_outage
+FROM gold_crashes c
+JOIN gold_exposure e
+    ON  e.cell   = c.cell
+    AND e.`date` = c.period_date
+    AND e.period = c.period
+WHERE c.is_ped
+  AND c.period = 'night'
+  AND e.spec   = 'A'
+  AND e.geo    = 'r10k1'
+  AND e.kind   = 'dark'
+GROUP BY c.borough
+ORDER BY night_ped_crashes_during_outage DESC;
+\end{verbatim}
+}
+\end{codebox}
 
-The event study tells the same story (Figure~\ref{fig:event}). We compare each week with the
-baseline of nights $-28$ to $-8$:
-\begin{itemize}
-  \item In the week before a report (nights $-7$ to $-1$), the night-to-day ratio is 1.05
-        (0.97 to 1.13).
-  \item In the week after (nights 0 to 6) it is 1.04 (0.96 to 1.12).
-\end{itemize}
-These are simple Poisson intervals on the four crash counts. Unlike the bootstrap behind
-Table~\ref{tab:effects}, they ignore clustering and the overlap between neighbouring
-footprints, so the real uncertainty is larger, and both already include 1.0.
+\needspace{14\baselineskip}   % keep the query with its description
+\paragraph{Query 5: cells with the most outage nights.} Lists the 20 H3 cells with the most nights under an open dark-lamp complaint. Each cell is
+counted on its own here, without its neighbours.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    cell,
+    count(*)           AS outage_nights,
+    max(n_complaints)  AS most_complaints_open_at_once
+FROM gold_exposure
+WHERE spec   = 'A'
+  AND geo    = 'r10k0'
+  AND kind   = 'dark'
+  AND period = 'night'
+GROUP BY cell
+ORDER BY outage_nights DESC
+LIMIT 20;
+\end{verbatim}
+}
+\end{codebox}
 
-The slightly higher point estimate before the report (1.05) leans the way we would expect if
-lamps go out some nights before anyone reports them (see the Interpretation paragraph in
-Section~\ref{sec:results}).
+\needspace{13\baselineskip}   % keep the query with its description
+\paragraph{Query 6: open complaints, our ranking against arrival order.} Lists the 25 open complaints with the highest priority score, next to the place each one
+would have if crews repaired complaints in the order they arrived.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    rank_by_score,
+    rank_by_arrival,
+    round(score, 2) AS score,
+    days_open,
+    borough,
+    intersection_street_1,
+    intersection_street_2
+FROM out_open_ranked
+ORDER BY rank_by_score
+LIMIT 25;
+\end{verbatim}
+}
+\end{codebox}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.48\linewidth]{03_event_study_dark.png}\hfill
-\includegraphics[width=0.48\linewidth]{03_event_study_placebo.png}
-\caption{Event study around the report date: dark-lamp complaints (left) and placebo
-complaints (right).}
-\label{fig:event}
-\end{figure}
-
-\subsection{Machine-learning classifier}
-
-Table~\ref{tab:ml} and Figure~\ref{fig:models} compare the two MLlib models with the priority
-score on the 57,245 test complaints, for two different targets. Two of the measures need a
-short explanation.
-\begin{itemize}
-  \item \emph{Top-10\% lift} is the share of complaints followed by a crash among the 10\%
-        ranked highest, divided by the base rate. A lift of 1.0 means no better than chance.
-  \item \emph{PR AUC} is the area under the precision-recall curve. For a rare outcome it says
-        more than ROC AUC, and its chance level equals the base rate.
-\end{itemize}
-Lift counts complaints that are followed by at least one crash, while the capture share in
-Table~\ref{tab:capture} counts crashes, so a complaint near several crashes counts several
-times there. That is why the score's top 10\% reaches 31\% of crashes but has a lift of 3.1.
-
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{lcccccc}
-\toprule
-& \multicolumn{3}{c}{Night pedestrian crash} & \multicolumn{3}{c}{Any night crash} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
-Model & ROC AUC & PR AUC & Lift & ROC AUC & PR AUC & Lift \\
-\midrule
-Logistic regression       & 0.75 & 0.036 & 3.3 & 0.75 & 0.26 & 3.0 \\
-Gradient-boosted trees    & 0.75 & 0.036 & 3.3 & 0.75 & 0.25 & 3.0 \\
-Priority score            & 0.74 & 0.034 & 3.1 & 0.70 & 0.20 & 2.4 \\
-Last year's count only    & 0.66 & 0.026 & 2.3 & 0.63 & 0.17 & 2.0 \\
-\bottomrule
-\end{tabular}
-\caption{Test-period performance (2025 onward); lift is the top-10\% lift. Base rates: 1.2\%
-for a nighttime pedestrian crash in the next 7 nights, 10.1\% for any nighttime crash.}
-\label{tab:ml}
-\end{table}
-
-What we take from these numbers:
-\begin{enumerate}
-  \item For the pedestrian target, both models beat the priority score only slightly (top-10\%
-        lift 3.3 against 3.1), so the simpler score is the practical choice. On Dataproc the
-        gradient-boosted trees' lift changed from 3.12 to 2.97 with nothing but a different
-        partition layout, so a gain of this size does not hold up from run to run.
-  \item For the broader target, any nighttime crash, the models help more (PR AUC 0.25 to 0.26
-        against 0.20, lift 3.0 against 2.4).
-  \item The features that matter most in the gradient-boosted trees are the footprint's daytime
-        and nighttime crash counts over the previous year and the length of the night. Again,
-        what predicts crashes is the location's history, not the outage.
-\end{enumerate}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.48\linewidth]{05_models.png}\hfill
-\includegraphics[width=0.48\linewidth]{05_models_any_crash.png}
-\caption{Model comparison: nighttime pedestrian crash (left) and any nighttime crash (right).}
-\label{fig:models}
-\end{figure}
+\needspace{12\baselineskip}   % keep the query with its description
+\paragraph{Query 7: the effect estimates.} Reads the table of effect estimates that the pipeline writes, one row per version of the
+analysis, with the night and day rate ratios, their ratio and its 95\% interval.
+\begin{codebox}
+{\footnotesize
+\begin{verbatim}
+SELECT
+    label,
+    round(rr_night, 3) AS rr_night,
+    round(rr_day, 3)   AS rr_day,
+    round(ratio, 3)    AS ratio,
+    round(ratio_lo, 3) AS lo,
+    round(ratio_hi, 3) AS hi,
+    night_crashes_outage
+FROM out_effects;
+\end{verbatim}
+}
+\end{codebox}
 
 % ---------------------------------------------------------------------------------------
 \needspace{8\baselineskip}   % keep the heading with its first list
@@ -614,9 +637,15 @@ What we take from these numbers:
         deterministically, Docker and Dataproc produced identical rankings.
 \end{itemize}
 
-\paragraph{What we would do differently.} Next time we would pin the environment earlier. Spark~3.5
-fails on Java~21, and that cost time on every laptop until a single Docker image made the environment
-part of the repository.
+\paragraph{What we would do differently.}
+\begin{itemize}
+  \item \textbf{Start with Docker.} We only learned about Docker in a later lecture. Next time
+        we would use it from the first day, so that all three of our devices run the same
+        set-up from the start.
+  \item \textbf{Pick a different idea.} Our main idea did not work out the way we hoped. In
+        our data, broken streetlights have little influence on crashes, so the central result
+        is ``no effect''. A different question might have given us a stronger finding.
+\end{itemize}
 
 % ---------------------------------------------------------------------------------------
 \section{Future Improvements}
@@ -747,7 +776,6 @@ works, traffic or reporting habits. The number we report is
 \]
 Confidence intervals come from a bootstrap that resamples neighbourhoods (H3 resolution-8
 cells, about 1,020 clusters), so that nearby cells are not treated as independent.
-Section~\ref{sec:checks} describes the checks on this estimate.
 
 \paragraph{Priority score.} For each cell, the score counts the nighttime pedestrian crashes in
 its footprint during the training period (April 2020 to 2024). Most footprints have zero or one
@@ -782,24 +810,10 @@ the Docker results of that version, apart from small differences in the gradient
 \subsubsection*{Darkness and pedestrian crashes}
 
 Our first question compares night with day once day length is taken into account, so we need
-crashes per hour rather than raw counts. The second of our example Hive queries, run against the
-Hive tables, divides pedestrian crashes by the hours of daylight and of darkness in each
+crashes per hour rather than raw counts. Hive query~2
+(Section~\ref{sec:hive}) divides pedestrian crashes by the hours of daylight and of darkness in each
 calendar month. Whether a crash happened by day or by night, and how long each day and night
 lasted, both come from the sun table.
-\begin{codebox}
-{\footnotesize
-\begin{verbatim}
-SELECT c.mon, c.period, c.crashes, p.hours,
-       round(c.crashes / p.hours * 1000, 2) AS crashes_per_1000_hours
-FROM (SELECT month(period_date) AS mon, period, count(*) AS crashes
-      FROM gold_crashes WHERE is_ped GROUP BY month(period_date), period) c
-JOIN (SELECT month(`date`) AS mon, period, sum(hours) AS hours
-      FROM gold_periods GROUP BY month(`date`), period) p
-  ON c.mon = p.mon AND c.period = p.period
-ORDER BY c.mon, c.period;
-\end{verbatim}
-}
-\end{codebox}
 
 Table~\ref{tab:hive} shows the output. Per hour, there are fewer pedestrian crashes at night
 than during the day in every month.
@@ -863,8 +877,7 @@ drawn on top.
 \subsubsection*{Does an open complaint raise nighttime risk?}
 
 We find no measurable effect. The main estimate is 0.96 (0.87 to 1.06), and every variant in
-Figure~\ref{fig:forest} sits at 1.0 within its interval. Section~\ref{sec:checks} has the full
-sensitivity table, the placebo complaints and the event study.
+Figure~\ref{fig:forest} sits at 1.0 within its interval.
 
 The planted-effect checks show that the pipeline \emph{would} detect an effect of 1.5, both in
 a synthetic city and when we add one to the real data. So the null result is not caused by a
@@ -915,6 +928,11 @@ Given the previous result, the gain does not come from the outage itself. The sc
 first to places where pedestrians are hit at night anyway, which is exactly where a working lamp
 would matter most if lighting matters at all.
 
+The trained classifiers add little on top of the score. Among the 10\% of test complaints
+that each method ranks highest, a nighttime pedestrian crash follows 3.3 times as often as
+average for both MLlib models, against 3.1 times for the priority score. So the simpler score
+is the practical choice.
+
 An interactive Folium map (the map.html file in the reports folder, also
 \href{https://simonewang02.github.io/lights-out/reports/map.html}{online},
 Figure~\ref{fig:map}) shows where outages and nighttime pedestrian risk overlap, along with the
@@ -924,10 +942,10 @@ Figure~\ref{fig:map}) shows where outages and nighttime pedestrian risk overlap,
 \centering
 \includegraphics[width=0.49\linewidth]{06_map_city.jpg}\hfill
 \includegraphics[width=0.49\linewidth]{06_map_lower_manhattan.jpg}
-\caption{The interactive map: the 3,000 H3 cells with the highest expected nighttime
-pedestrian crashes per year on outage nights (priority score $\times$ outage nights per year
-$/$ 365), and open complaints (black dots, top 400 by score). Whole city (left) and
-Lower Manhattan (right). Layers for baseline risk and outage nights can be switched on.}
+\caption{The interactive map: the 3,000 H3 cells with the highest crash risk (the priority
+score, in blue) and the 400 open complaints with the highest scores (dots, darker for a higher
+place in the repair order). Whole city (left) and Lower Manhattan (right). The colours can be
+switched to show lamp outages or the estimated crashes during outages.}
 \label{fig:map}
 \end{figure}
 
