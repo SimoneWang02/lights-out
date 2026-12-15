@@ -21,7 +21,7 @@ Or skip the local setup and use Docker (next section).
 uv sync                 # Python 3.11 environment with PySpark 3.5
 uv run pytest           # unit tests, including the planted-effect test
 ./run_all.sh            # all eight stages; ./run_all.sh 5 reruns from stage 5
-uv run python scripts/run_hive_queries.py --conf conf/local.yaml   # hive/queries.sql on the local tables
+uv run python scripts/run_hive_queries.py --conf conf/local.yaml   # the hive/*.sql queries on the local tables
 ```
 
 | Stage | Job | Reads | Writes |
@@ -52,7 +52,7 @@ memory.
 docker compose run --rm app                         # build the image (first time) and run the tests
 docker compose run --rm app uv run python jobs/01_ingest.py --limit 20000   # small sample download
 docker compose run --rm --service-ports app ./run_all.sh 2   # stages 2-8 on the cluster
-docker compose run --rm app uv run python scripts/run_hive_queries.py      # hive/queries.sql
+docker compose run --rm app uv run python scripts/run_hive_queries.py      # the hive/*.sql queries
 docker compose down                                 # stop the master and workers
 ```
 
@@ -122,14 +122,15 @@ after the 311 data does, so outages already open on day one are known. Crashes l
 |---|---|---|---|
 | Main (closed-date window, 7-cell footprint), pedestrian | 0.96 | 0.87 – 1.06 | 4,262 |
 | Fixed 7-day window, pedestrian | 1.03 | 0.96 – 1.11 | 2,228 |
-| Closed-date window capped at 30 days, pedestrian | 1.02 | 0.94 – 1.12 | 2,544 |
+| Closed-date window capped at 30 days, pedestrian | 1.02 | 0.94 – 1.11 | 2,544 |
 | Any injury crash | 1.00 | 0.95 – 1.04 | 18,591 |
 | All crashes | 1.02 | 0.99 – 1.04 | 44,016 |
 | Placebo complaints, closed-date window | 1.01 | 0.78 – 1.29 | 392 |
 | Placebo complaints, fixed window | 0.96 | 0.82 – 1.13 | 310 |
 
 Every variant sits at 1.0 within its interval. For pedestrian crashes the intervals exclude an
-increase above roughly 6–12%, depending on the window definition. This is a statement about
+increase above roughly 6 to 11%, depending on the window definition (16% when only the
+complaint's own cell counts). This is a statement about
 *open complaints*; because reports lag the true outage, a small real effect of a dark lamp
 cannot be excluded.
 
@@ -208,5 +209,5 @@ that HDFS folder, uploads `data/raw` to `/user/<user>/lightsout/raw`, zips `src/
   through `SPARK_SUBMIT_OPTS_EXTRA`), or use `--h3-mode driver`, which computes cells on the
   driver and needs `h3` only there.
 - With `hive: true`, every table is also registered as `lightsout_<user>.<layer>_<name>`.
-  To run the example queries in `hive/queries.sql`:
+  To run the example queries in `hive/`:
   `spark-submit --deploy-mode client --py-files lightsout.zip scripts/run_hive_queries.py --conf conf/dataproc.<user>.yaml`.

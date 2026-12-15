@@ -95,7 +95,7 @@ Switch to terminal 2.
 docker compose run --rm app uv run python scripts/run_hive_queries.py
 ```
 
-This runs `hive/queries.sql` against the Hive tables that the full cluster run registered
+This runs the seven files in `hive/` (one query each) against the Hive tables that the full cluster run registered
 (`lightsout.gold_crashes` and the others). The driver runs in the `app` container, and the work
 runs on the two workers.
 
@@ -104,21 +104,22 @@ runs on the two workers.
    "Completed Applications", click the newest `lightsout-hive-queries`. Its "Executor Summary (2)"
    shows one executor on each worker. In the test run they took 21 and 18 tasks. (The live job
    page at :4040 exists only during the 12 seconds the run takes, so don't plan on showing it.)
-2. Back in the terminal, scroll up and point at two or three of these statements. The numbers are
-   the ones the output prints; statement 0 is `USE lightsout`. End on statement 6, which leads into
-   the map.
+2. Back in the terminal, scroll up and point at two or three of these queries. The output names
+   each one by its file, `--- 01_day_vs_night_by_year.sql` and so on. End on Q6, which leads into
+   the map. If asked to see the SQL, open the file in `hive/`: each one starts with the question
+   it answers.
 
-| Statement | Point at |
+| Query | Point at |
 |---|---|
-| 1: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
-| 3: how long dark-lamp complaints stay open | 22,744 closed *before* they were created and 67,728 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% in the dashboard's datasets block counts all of them. |
-| 4: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,187. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
-| 7: the effects table | The main ratio is 0.960 (0.870 to 1.056), the same 0.96 as on the dashboard, and every variant sits at about 1.0. |
-| 6: open complaints ranked by score | #1 is Essex St & Rivington St: 62nd in arrival order. #3 at Broome St & Essex St had been open 8 days when the data was pulled, and is 5,151st in arrival order. |
+| Q1: day vs night pedestrian crashes by year | Night has about 40% of pedestrian crashes but more pedestrian deaths than day in every year. In 2024: 75 killed at night against 37 by day. |
+| Q3: how long dark-lamp complaints stay open | 22,744 closed *before* they were created and 67,728 within a day. This is why we never trust `closed_date` alone. These counts cover only complaints with coordinates; the 14% in the dashboard's datasets block counts all of them. |
+| Q4: night pedestrian crashes during an outage, by borough | Brooklyn leads with 1,187. `NULL` means NYPD left the borough blank; the crash still has coordinates. |
+| Q7: the effects table | The main ratio is 0.960 (0.870 to 1.056), the same 0.96 as on the dashboard, and every variant sits at about 1.0. |
+| Q6: open complaints ranked by score | #1 is Essex St & Rivington St: 62nd in arrival order. #3 at Broome St & Essex St had been open 8 days when the data was pulled, and is 5,151st in arrival order. |
 
 ## 7. The map (2 min)
 
-Back to the dashboard, the "Where to send crews first" block: the same top 10 as statement 6.
+Back to the dashboard, the "Where to send crews first" block: the same top 10 as Q6.
 Then switch to browser tab 3, http://localhost:8000/map.html.
 
 1. The city view: blue cells are scored by nighttime pedestrian risk, darker for a higher
@@ -138,13 +139,12 @@ After the session: `docker compose down`.
 - **The cluster won't start or the query run fails:** run the same SQL without Docker. It takes
   8 s on the full local tables:
   `uv run python scripts/run_hive_queries.py --conf conf/local.yaml`.
-  Or show `presentation/hive_queries_local.txt`, the same output saved from a full run.
-  Without Hive there's no `USE` statement, so the local output numbers each statement one lower
-  than the table in part 6.
+  Or show `presentation/hive_queries_local.txt`, the same output saved from a full run with the
+  older single-file version, which numbers the queries from 0 (its statement 0 is Q1).
 - **The map won't load:** open `reports/map.html` straight from the file system, or stay on the
   dashboard's map preview and top-10 table, or show `reports/figures/06_map_city.jpg`.
 - **Short on time:** in part 2 skip the borough chart, in part 3 skip the event study, and in
-  part 6 point at statement 6 only. Keep parts 6 and 7: they show the Big Data side and the
+  part 6 point at Q6 only. Keep parts 6 and 7: they show the Big Data side and the
   deliverable.
 
 ## Likely questions
@@ -209,4 +209,4 @@ Dataproc.
    - the cluster image and Spark version (`spark-submit --version`)
    - the number of worker nodes and their cores and memory (from the Dataproc page, or `yarn node -list`)
    - the `=== jobs/0N_*.py took N s ===` lines, which give the run time per stage
-   - whether statement 7 in `hive_run.log` (the effects table) matches the numbers above
+   - whether Q7 (`07_effect_estimates.sql`) in `hive_run.log` (the effects table) matches the numbers above

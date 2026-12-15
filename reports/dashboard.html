@@ -236,7 +236,7 @@
       <li><b><span data-k="raw_mb">788 MB</span> of CSV</b><span data-k="col_rows_m">2.3M</span> crashes, <span data-k="com_rows_k">313k</span> complaints</li>
       <li><b>Parquet</b>on HDFS, or a shared folder in Docker</li>
       <li><b><span data-k="exp_m">95.5</span>M rows</b>of exposure: cells and nights a complaint covers</li>
-      <li><b>Hive tables</b>with <a href="https://github.com/SimoneWang02/lights-out/blob/main/hive/queries.sql">HiveQL queries</a></li>
+      <li><b>Hive tables</b>with <a href="https://github.com/SimoneWang02/lights-out/tree/main/hive">HiveQL queries</a></li>
       <li><b>MLlib</b>two classifiers</li>
     </ol>
     <p class="sub">Seconds for each of the seven jobs after the download, on the full data. The two runs differ in set-up as well as hardware, so this compares two set-ups, not two platforms. The differences are listed under Pipeline, Hive and tests below.</p>
@@ -268,7 +268,7 @@
       <li><strong>Jobs:</strong> <a href="https://github.com/SimoneWang02/lights-out/tree/main/jobs">eight PySpark jobs</a>: download, clean, place and time keys, exposure table, effect estimate, priority score, MLlib models, figures and map. Each reads the previous Parquet tables and registers its output as a Hive table.</li>
       <li><strong>Docker cluster:</strong> Spark 3.5 standalone, a master and two workers with one 2-core, 1.5 GB executor each. A shared folder stands in for HDFS, and Hive uses an embedded Derby metastore.</li>
       <li><strong>Dataproc:</strong> one full run on Spark 3.5.3 with HDFS and the cluster's Hive metastore, capped at 4 executors. Same results as Docker running the same older code, except the gradient-boosted trees. Slower, but the set-up differed too: each job was a new YARN application on a shared queue, H3 ran on the driver, and it used 200 shuffle partitions against 16.</li>
-      <li><strong>Hive:</strong> seven queries in <a href="https://github.com/SimoneWang02/lights-out/blob/main/hive/queries.sql">hive/queries.sql</a>, with output in <a href="https://github.com/SimoneWang02/lights-out/blob/main/presentation/hive_queries_local.txt">hive_queries_local.txt</a>.</li>
+      <li><strong>Hive:</strong> seven queries in <a href="https://github.com/SimoneWang02/lights-out/tree/main/hive">hive/</a>, one file each, with output in <a href="https://github.com/SimoneWang02/lights-out/blob/main/presentation/hive_queries_local.txt">hive_queries_local.txt</a>.</li>
       <li><strong>Tests:</strong> pytest unit tests, including a synthetic city with a planted effect of 1.5 and confounding by place and season, which the estimator recovers.</li>
     </ul>
   </div>
